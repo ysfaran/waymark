@@ -9,7 +9,7 @@ pnpm --filter waymark-docs dev show
 pnpm --filter waymark-docs dev find --kinds agent-guide --tags agents
 ```
 
-Choose kinds and tags relevant to the task. Add `--query "<text>"` when metadata
+Choose kinds and tags relevant to the task. Add `--grep '<pattern>'` when metadata
 filters alone are too broad.
 
 ## Agent skills

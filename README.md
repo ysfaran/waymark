@@ -204,8 +204,10 @@ Options:
   -T, --require-tags <identifiers>  require every tag (comma-separated,
                                     repeatable)
   -f, --filter <expression>         match a boolean filter expression
-  -q, --query <text>                match literal text content
-                                    (case-insensitive)
+  -g, --grep <pattern>              include bodies matching a regular expression
+                                    (case-insensitive by default)
+  -G, --grep-invert <pattern>       exclude bodies matching a regular expression
+                                    (case-insensitive by default)
   -s, --show <fields>               show only selected metadata fields
                                     (comma-separated; defaults to all)
   --json                            return a flat JSON array
@@ -232,12 +234,15 @@ equivalent to passing a comma-separated list:
 npx waymark find --kinds adr --kinds convention
 ```
 
-Use `--query` for a case-insensitive literal search of document bodies. It can
-be combined with either simple or boolean metadata filters:
+Use `-g`/`--grep` to include documents whose bodies match a regular expression
+and `-G`/`--grep-invert` to exclude matches. Both work with metadata filters.
+Matching ignores case by default.
 
 ```sh
-npx waymark find --kinds convention --query "dependency injection"
+npx waymark find --grep '<pattern>' --grep-invert '<exclude-pattern>'
 ```
+
+`--grep` replaces `--query` and `-q`.
 
 Use `--filter` for advanced Boolean expressions over metadata with `scope:`,
 `kind:`, `tag:`, `NOT`, `AND`, `OR` and parentheses:

@@ -14,7 +14,8 @@ type FindOptions = {
   tags?: string[];
   requireTags?: string[];
   filter?: string;
-  query?: string;
+  grep?: string;
+  grepInvert?: string;
   show?: string;
   json?: boolean;
   tree?: boolean;
@@ -57,8 +58,12 @@ export function createFindCommand(): Command {
     )
     .option("-f, --filter <expression>", "match a boolean filter expression")
     .option(
-      "-q, --query <text>",
-      "match literal text content (case-insensitive)",
+      "-g, --grep <pattern>",
+      "include bodies matching a regular expression (case-insensitive by default)",
+    )
+    .option(
+      "-G, --grep-invert <pattern>",
+      "exclude bodies matching a regular expression (case-insensitive by default)",
     )
     .option(
       "-s, --show <fields>",
@@ -86,6 +91,8 @@ export function createFindCommand(): Command {
         throw new Error("--json cannot be combined with --tree.");
       }
       const shownFields = parseShownFields(options.show);
+      const grep = parseGrepOption("--grep", options.grep);
+      const grepInvert = parseGrepOption("--grep-invert", options.grepInvert);
 
       const loadedConfiguration = await loadConfiguration(process.cwd());
       if (loadedConfiguration.kind === "invalid") {
@@ -136,7 +143,8 @@ export function createFindCommand(): Command {
         configuration,
         criteria: {
           metadata: metadataCriteria,
-          query: options.query,
+          grep,
+          grepInvert,
         },
       });
 
@@ -162,6 +170,25 @@ export function createFindCommand(): Command {
         );
       }
     });
+}
+
+function parseGrepOption(
+  optionName: "--grep" | "--grep-invert",
+  value: string | undefined,
+): RegExp | undefined {
+  if (value === undefined) return undefined;
+
+  const delimitedPattern = value.match(/^\/(.*)\/([gi]*)$/);
+  const source = delimitedPattern?.[1] ?? value;
+  const flags = delimitedPattern?.[2] ?? "i";
+  try {
+    return new RegExp(source, flags);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${optionName} contains an invalid regular expression: ${message}`,
+    );
+  }
 }
 
 function projectDocument(
