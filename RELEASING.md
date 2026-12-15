@@ -17,7 +17,9 @@ semantic version and the generated changelog:
 
 - `fix:` creates a patch release.
 - `feat:` creates a minor release.
-- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer creates a major release.
+- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer creates a minor release
+  while Waymark is in the `0.x` beta series. After `1.0.0`, breaking changes
+  create a major release.
 - Other types such as `docs:`, `test:`, and `chore:` do not create a release by
   themselves.
 
