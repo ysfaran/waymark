@@ -2,6 +2,22 @@
 
 All notable changes to Waymark are documented in this file.
 
+## [0.5.0](https://github.com/ysfaran/waymark/compare/v0.4.1...v0.5.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** find --query and -q have been removed. Use --grep with a regular expression.
+
+### Features
+
+* **cli:** replace document queries with grep filters ([#26](https://github.com/ysfaran/waymark/issues/26)) ([f9f096c](https://github.com/ysfaran/waymark/commit/f9f096c585c34cc7cc9b256122105f22dce9c380))
+
+
+### Miscellaneous Chores
+
+* **release:** restore the beta version line ([#28](https://github.com/ysfaran/waymark/issues/28)) ([2e7964b](https://github.com/ysfaran/waymark/commit/2e7964b5c52e2233c5e34f7520703877c3f48161))
+
 ## [0.4.1](https://github.com/ysfaran/waymark/compare/v0.4.0...v0.4.1) (2026-09-30)
 
 
