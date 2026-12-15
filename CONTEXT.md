@@ -52,10 +52,10 @@ A concise selection cue stating a Waymark Document's contents and scope so a
 coding agent can decide whether to open it.
 _Avoid_: Summary, agent instruction
 
-**Content Query**:
-An optional case-insensitive literal substring used to narrow metadata-selected
+**Content Pattern**:
+An optional regular expression used to include or exclude metadata-selected
 Waymark Documents by their Markdown bodies.
-_Avoid_: Full-text search, semantic query
+_Avoid_: Content Query, semantic query
 
 **Metadata Filter**:
 Explicit criteria supplied by a coding agent to select Waymark Documents by

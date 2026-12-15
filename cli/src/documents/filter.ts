@@ -22,7 +22,8 @@ type MetadataCriteria =
 
 type DocumentCriteria = {
   metadata: MetadataCriteria;
-  query?: string;
+  grep?: RegExp;
+  grepInvert?: RegExp;
 };
 
 type FilterNode =
@@ -69,14 +70,14 @@ export function filterDocuments({
           [...metadata.requiredTags].every((tag) =>
             document.tags.includes(tag),
           );
-  const normalizedQuery = criteria.query?.toLowerCase();
-
   return documents
     .filter(
       (document) =>
         matchesMetadata(document) &&
-        (normalizedQuery === undefined ||
-          document.body.toLowerCase().includes(normalizedQuery)),
+        (criteria.grep === undefined ||
+          document.body.search(criteria.grep) !== -1) &&
+        (criteria.grepInvert === undefined ||
+          document.body.search(criteria.grepInvert) === -1),
     )
     .sort((left, right) => compareText(left.path, right.path));
 }

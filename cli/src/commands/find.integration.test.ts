@@ -256,7 +256,7 @@ integrationTest(
 );
 
 integrationTest(
-  "find applies a literal case-insensitive Content Query to document bodies only",
+  "find applies case-insensitive Content Patterns to bodies with simple and Boolean metadata filters",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
@@ -289,11 +289,11 @@ integrationTest(
     );
 
     const simpleFilterResult = runWaymark({
-      arguments: ["find", "--kinds", "guide", "--query", "NeEdLe!"],
+      arguments: ["find", "--kinds", "guide", "--grep", "NeEdLe[!]"],
       workingDirectoryPath: repositoryPath,
     });
     const advancedFilterResult = runWaymark({
-      arguments: ["find", "--filter", "kind:adr", "--query", "NeEdLe!"],
+      arguments: ["find", "--filter", "kind:adr", "--grep", "NeEdLe[!]"],
       workingDirectoryPath: repositoryPath,
     });
 
@@ -308,6 +308,110 @@ integrationTest(
       "wrong-kind.mdx [] [adr] [] — Wrong kind\n",
     );
     expect(advancedFilterResult.stderr).toBe("");
+  },
+);
+
+integrationTest(
+  "find supports regex flags, separator patterns, and exclusion without leaking match state between documents",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    await writeFile(
+      join(repositoryPath, "waymark.yaml"),
+      "require-namespace: false\nkinds:\n  guide: Guides\ntags: {}\n",
+      "utf8",
+    );
+    const documents = [
+      ["a.md", "SampleRecord"],
+      ["b.mdx", "SampleRecord"],
+      ["c.md", "sample-record"],
+      ["d.md", "legacy SampleRecord"],
+      ["e.md", "legacy SampleRecord"],
+      ["f.md", "RecordSample"],
+      ["samplerecord.md", "Other"],
+    ] as const;
+    for (const [path, body] of documents) {
+      await writeFile(
+        join(repositoryPath, path),
+        `---\nkind: guide\ndescription: SampleRecord\n---\n${body}\n`,
+        "utf8",
+      );
+    }
+
+    const cases = [
+      [
+        ["-g", "sample[\\s_./-]*record", "-G", "legacy"],
+        "a.md [guide]\nb.mdx [guide]\nc.md [guide]\n",
+      ],
+      [
+        ["--grep", "/SampleRecord/g", "--grep-invert", "/legacy/g"],
+        "a.md [guide]\nb.mdx [guide]\n",
+      ],
+      [["--grep", "/samplerecord/"], ""],
+      [
+        ["--grep", "/samplerecord/i"],
+        "a.md [guide]\nb.mdx [guide]\nd.md [guide]\ne.md [guide]\n",
+      ],
+      [["--grep", "sample record"], ""],
+      [
+        ["--grep", "samplerecord|recordsample"],
+        "a.md [guide]\nb.mdx [guide]\nd.md [guide]\ne.md [guide]\nf.md [guide]\n",
+      ],
+      [["--grep-invert", "sample"], "samplerecord.md [guide]\n"],
+      [
+        ["--filter", "kind:guide", "--grep-invert", "/Other/"],
+        "a.md [guide]\nb.mdx [guide]\nc.md [guide]\nd.md [guide]\ne.md [guide]\nf.md [guide]\n",
+      ],
+      [
+        ["--grep", ""],
+        "a.md [guide]\nb.mdx [guide]\nc.md [guide]\nd.md [guide]\ne.md [guide]\nf.md [guide]\nsamplerecord.md [guide]\n",
+      ],
+      [["--grep-invert", ""], ""],
+    ] as const;
+    for (const [options, expectedOutput] of cases) {
+      const result = runWaymark({
+        arguments: ["find", "--show", "kind", ...options],
+        workingDirectoryPath: repositoryPath,
+      });
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(expectedOutput);
+      expect(result.stderr).toBe("");
+    }
+  },
+);
+
+integrationTest(
+  "find rejects malformed content regexes before repository discovery",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    for (const option of ["--grep", "--grep-invert"]) {
+      for (const pattern of ["[", "/[/", "/sample/gg"]) {
+        const result = runWaymark({
+          arguments: ["find", option, pattern],
+          workingDirectoryPath: repositoryPath,
+        });
+
+        expect(result.status).toBe(1);
+        expect(result.stdout).toBe("");
+        expect(result.stderr).toContain(
+          `error: ${option} contains an invalid regular expression:`,
+        );
+      }
+    }
+  },
+);
+
+integrationTest(
+  "find no longer accepts query options",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    for (const option of ["--query", "-q"]) {
+      const result = runWaymark({
+        arguments: ["find", option, "sample"],
+        workingDirectoryPath: repositoryPath,
+      });
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain(`unknown option '${option}'`);
+    }
   },
 );
 
@@ -809,7 +913,7 @@ integrationTest(
         "react",
         "-T",
         "react",
-        "-q",
+        "-g",
         "dependency injection",
         "-s",
         "kind,tags",
@@ -818,7 +922,16 @@ integrationTest(
       workingDirectoryPath: repositoryPath,
     });
     const treeResult = runWaymark({
-      arguments: ["find", "-f", "kind:guide AND tag:react", "--tree"],
+      arguments: [
+        "find",
+        "-f",
+        "kind:guide AND tag:react",
+        "-g",
+        "dependency\\s+injection",
+        "-G",
+        "deprecated",
+        "--tree",
+      ],
       workingDirectoryPath: repositoryPath,
     });
     const removedJsonShorthandResult = runWaymark({
