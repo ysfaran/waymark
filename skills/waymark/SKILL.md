@@ -8,8 +8,8 @@ description: Use the Waymark CLI to discover context and add vocabulary or docum
 Use the active package manager's local binary runner; usually `npx waymark`.
 
 1. Run `waymark show scopes`; select relevant scopes.
-2. Put the category first and separate scopes with spaces, as in `waymark show kinds --scopes backend frontend` and `waymark show tags --scopes backend frontend`. Omit `--scopes` when none apply.
-3. Run `waymark find` with the selected scopes, kinds, and tags. Use space-separated values, as in `waymark find --scopes backend frontend --kinds guide reference --tags testing security --show kind tags`. Use `--require-tags testing security` to require both tags.
+2. Run `waymark show kinds --scopes <scopes>` and `waymark show tags --scopes <scopes>`, or omit `--scopes` when none apply.
+3. Run `waymark find` with the selected `--scopes`, `--kinds`, and `--tags`.
 4. Run `waymark find --grep '<pattern>'` for domain nouns and specific terms from the user request, without metadata filters. Read relevant matches before working.
 5. Refine or broaden noisy or incomplete results. `--grep` matches document bodies with a regular expression, ignoring case by default. Use `--grep-invert '<pattern>'` to exclude matches and `--filter '<expression>'` for Boolean metadata filters.
 
