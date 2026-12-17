@@ -50,7 +50,7 @@ jobs:
         uses: pnpm/action-setup@v6.1.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
@@ -59,6 +59,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Publish package
+      - name: Build and pack the release
         working-directory: cli
-        run: npm publish --tag latest
+        run: |
+          pnpm build
+          archive=$(npm pack ./dist --pack-destination "$RUNNER_TEMP" --silent)
+          echo "WAYMARK_TARBALL=$RUNNER_TEMP/$archive" >> "$GITHUB_ENV"
+
+      - name: Test the release archive
+        working-directory: cli
+        run: pnpm test:integration
+
+      - name: Publish the tested archive
+        working-directory: cli
+        run: npm publish "$WAYMARK_TARBALL" --tag latest

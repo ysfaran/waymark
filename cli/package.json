@@ -1,6 +1,7 @@
 {
   "name": "waymark-docs",
   "version": "0.5.0",
+  "private": true,
   "description": "Agent-focused CLI that surfaces repository documentation to improve coding-agent performance.",
   "keywords": [
     "ai-agents",
@@ -20,39 +21,31 @@
     "url": "git+https://github.com/ysfaran/waymark.git",
     "directory": "cli"
   },
-  "bin": {
-    "waymark": "dist/cli.js"
-  },
-  "files": [
-    "CHANGELOG.md",
-    "dist"
-  ],
   "type": "module",
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "pnpm clean && tsc --project tsconfig.json && chmod +x dist/cli.js",
-    "clean": "rm -rf dist",
+    "build": "pnpm clean && node build.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "dev": "tsx src/cli.ts",
-    "prepack": "cp ../README.md ../CHANGELOG.md ../LICENSE . && pnpm build",
-    "postpack": "rm -f README.md CHANGELOG.md LICENSE",
     "test": "pnpm test:unit && pnpm test:integration",
     "test:unit": "vitest run --config vitest.unit.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json --noEmit"
   },
-  "dependencies": {
-    "commander": "14.0.3",
-    "globby": "16.2.2",
-    "yaml": "2.9.0",
-    "zod": "4.4.3"
-  },
   "devDependencies": {
     "@types/node": "24.10.10",
+    "commander": "14.0.3",
+    "fdir": "6.5.0",
+    "ignore": "7.0.18",
+    "rolldown": "1.5.0",
+    "rollup-plugin-license": "3.7.2",
     "tsx": "4.20.6",
     "typescript": "7.0.2",
-    "vitest": "4.0.18"
+    "vitest": "4.0.18",
+    "yaml": "2.9.0",
+    "zod": "4.4.3"
   },
   "engines": {
     "node": ">=24"

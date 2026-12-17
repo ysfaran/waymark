@@ -21,15 +21,19 @@ type ShowOptions = {
 export function createShowCommand(): Command {
   return new Command("show")
     .description("List declared scopes, kinds, and tags")
+    .usage("[category] [options]")
     .addArgument(
       new Argument("[category]", "list only scopes, kinds, or tags").choices(
         showCategories,
       ),
     )
-    .option(
-      "--scopes <identifiers>",
-      "select documents matching any scope (comma-separated, repeatable)",
-      collectScopeOptionValue,
+    .option("--scopes <scope...>", "select documents matching any scope")
+    .addHelpText(
+      "after",
+      `
+Separate scopes with spaces or commas, or repeat --scopes.
+Put the category before --scopes. Each value after --scopes names a scope.
+  waymark show tags --scopes backend frontend`,
     )
     .action(
       async (category: ShowCategory | undefined, options: ShowOptions) => {
@@ -85,13 +89,6 @@ export function createShowCommand(): Command {
         process.stdout.write(output);
       },
     );
-}
-
-function collectScopeOptionValue(
-  value: string,
-  previous: string[] | undefined,
-): string[] {
-  return [...(previous ?? []), value];
 }
 
 function parseScopeOptions({
