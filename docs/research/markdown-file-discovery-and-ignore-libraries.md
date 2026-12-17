@@ -8,9 +8,8 @@ tags: [waymark-documents]
 
 ## Research question
 
-Can Waymark replace its custom repository traversal with a Node.js standard API
-or an npm package that discovers Markdown and MDX files while honoring
-`.gitignore`, configured ignore patterns, and the scanner's other requirements?
+Can a Node.js API or npm package find Markdown, MDX, and nested configurations
+while honoring scoped ignore rules and avoiding reads of excluded directories?
 
 ## Status
 
@@ -18,7 +17,7 @@ Complete.
 
 ## Last updated
 
-2026-07-28.
+2026-12-17.
 
 ## Requirements that affect the choice
 
@@ -74,54 +73,116 @@ Sources:
 - [`tinyglobby` options](https://superchupu.dev/tinyglobby/documentation)
 - [`tinyglobby` migration guide](https://superchupu.dev/tinyglobby/migration)
 
-### `globby` covers the document-discovery behavior
+### Git distinguishes a directory from its contents
 
-Globby 16.2.2 is the best fit. It is ESM, includes TypeScript declarations,
-supports Node 20 and later, and builds on `fast-glob`. With `gitignore: true`,
-it searches for applicable `.gitignore` files downward from the working
-directory and documents correct parent/nested precedence and negation
-behavior. It also accepts `fast-glob` options, including additional `ignore`
-patterns and `followSymbolicLinks: false`.
+Under [Git's pattern rules](https://git-scm.com/docs/gitignore#_pattern_format),
+`Saved/` excludes the directory itself. A rule inside it cannot rescue a child.
+`Saved/*` leaves `Saved` visible. A walker can read `Saved/.gitignore`, apply
+the rules to each child, and skip `Saved/Logs` before listing it. A later
+`!Saved/Keep/` can still make `Saved/Keep` visible. This distinction matters for
+both documents and nested Waymark configurations in [issue #31](https://github.com/ysfaran/waymark/issues/31).
 
-For Waymark, one Globby call could own file discovery with:
+### How other projects decide where to descend
 
-- explicit patterns for `**/*.md`, `**/*.mdx`, `**/waymark.yaml`, and
-  `**/waymark.yml`;
-- `cwd` set to the Waymark configuration root;
-- `gitignore: true`;
-- `followSymbolicLinks: false`;
-- `dot: true` to preserve discovery inside dot-directories;
-- `.git` plus the validated configuration patterns in `ignore`;
-- brace expansion and extglob disabled for the supported ignore language;
-  and
-- a final locale-independent sort, because deterministic ordering remains
-  Waymark's responsibility.
+- **Playwright 1.56.1** starts at `testDir` with no inherited rules. When
+  [`respectGitIgnore`](https://playwright.dev/docs/api/class-testproject#test-project-respect-git-ignore)
+  is enabled, its [recursive collector](https://github.com/microsoft/playwright/blob/v1.56.1/packages/playwright/src/runner/projectUtils.ts#L174-L249)
+  adds local Minimatch rules before visiting children. A partial match on a
+  negation can trigger `ignored-but-recurse`, which allows descent even through
+  an excluded parent. This differs from Git's rule above.
+- **ripgrep 15.1.0** delegates to its Rust `ignore` crate. By default it
+  [considers parent files](https://github.com/BurntSushi/ripgrep/blob/15.1.0/crates/ignore/src/walk.rs#L806-L876)
+  and [stops matching ancestor Git rules at the nearest repository](https://github.com/BurntSushi/ripgrep/blob/15.1.0/crates/ignore/src/dir.rs#L442-L530).
+  Its [parallel walker](https://github.com/BurntSushi/ripgrep/blob/15.1.0/crates/ignore/src/walk.rs#L1767-L1801)
+  checks each entry before queuing work, so an excluded child directory never
+  gets scheduled for enumeration.
+- **Prettier 3.6.2** defaults to [`./.gitignore` and `./.prettierignore`](https://prettier.io/docs/cli#--ignore-path)
+  in the working directory. It [expands patterns with fast-glob](https://github.com/prettier/prettier/blob/3.6.2/src/cli/expand-patterns.js#L50-L120)
+  and [checks each returned filename](https://github.com/prettier/prettier/blob/3.6.2/src/cli/format.js#L272-L324).
+  Those ignore files therefore provide neither nested discovery nor early
+  directory pruning.
 
-The results can then be partitioned into candidate documents and visible nested
-configurations. Because Globby prunes ignored directories, configurations
-inside those directories are intentionally invisible to Waymark.
+### Globby 16.2.2 separates ignore discovery from file traversal
 
-Globby already depends on `ignore` and `fast-glob` (which uses its own pattern
-matching implementation). Adopting it would simplify Waymark's source and
-remove the need for direct `ignore` and `picomatch` use, but it moves that
-complexity into a larger higher-level dependency rather than eliminating it.
+Globby [collects ignore files](https://github.com/sindresorhus/globby/blob/v16.2.2/ignore.js#L912-L936)
+before it [runs fast-glob and filters results](https://github.com/sindresorhus/globby/blob/v16.2.2/index.js#L637-L649).
+The options change where it looks for rules.
 
-Sources:
+- [`gitignore: true`](https://github.com/sindresorhus/globby/blob/v16.2.2/readme.md#gitignore)
+  searches recursively from `cwd` and includes applicable parents up to a
+  detected Git root, potentially above the Waymark configuration.
+- [`ignoreFiles: '**/.gitignore'`](https://github.com/sindresorhus/globby/blob/v16.2.2/index.js#L258-L276)
+  searches from `cwd` downward without adding parents. Both recursive modes
+  [skip some directories](https://github.com/sindresorhus/globby/blob/v16.2.2/ignore.js#L22-L33)
+  such as `coverage` when [looking for ignore files](https://github.com/sindresorhus/globby/blob/v16.2.2/ignore.js#L284-L307).
+- `ignoreFiles: '.gitignore'` alone selects only the file in `cwd`. Adding
+  `gitignore: true` [adds the recursive search back](https://github.com/sindresorhus/globby/blob/v16.2.2/index.js#L177-L186).
 
-- [Globby README and `gitignore` behavior](https://github.com/sindresorhus/globby#gitignore)
-- [Globby 16.2.2 package metadata](https://github.com/sindresorhus/globby/blob/v16.2.2/package.json)
-- [`fast-glob` symlink and matching options inherited by Globby](https://github.com/mrmlnc/fast-glob#options-3)
+For `Saved/*`, Globby [withholds the pattern during ignore discovery](https://github.com/sindresorhus/globby/blob/v16.2.2/utilities.js#L447-L480)
+because `*` could match `.gitignore`. During file discovery, even when Globby
+passes `Saved/*` through, [fast-glob's directory filter](https://github.com/mrmlnc/fast-glob/blob/3.3.3/src/providers/filters/deep.ts#L19-L41)
+[requires a literal final component or trailing `/**`](https://github.com/mrmlnc/fast-glob/blob/3.3.3/src/utils/pattern.ts#L146-L150).
+Root-only mode removes the recursive ignore search but still enters
+`Saved/Logs` during file discovery. No option applies each directory's Git
+rules incrementally before descent. An explicit `ignore: ['Saved/**']` skips
+the entire tree, including any re-included `Saved/Keep` documents.
+
+### Walkers that load nested rules during discovery
+
+[Knip's Globster](https://github.com/webpro-nl/knip/tree/main/packages/globster)
+uses a Git-aware glob walker. Version 1.0.1 skipped the ignored children and
+supported re-inclusion. Its Git matcher treated `saved/*` and `Saved/*`
+differently on Windows, even with Git configured for case-insensitive paths.
+Its `caseSensitiveMatch` option controls globs. The [Git matcher](https://github.com/webpro-nl/knip/blob/main/packages/globster/src/gitignore.ts)
+has separate matching logic.
+
+[Secretlint's walker](https://github.com/secretlint/secretlint/tree/master/packages/%40secretlint/walker)
+reads the local rules before it opens child directories. Version 14.1.0
+offers `ignoreCase`, independent rule sources, and a switch to skip symlinks.
+It performs synchronous filesystem reads and tolerates missing or inaccessible
+entries. This can leave inaccessible paths out of the results.
+
+### Windows benchmark for issue #31
+
+On Windows with Node 24.24.0, a temporary Git repository held 20 Markdown
+documents in separate directories below `docs`. The large cases added 100
+groups below `Saved`, each with four three-level branches and one MDX file.
+That adds 1,300 directories below `Saved`. Each case used three warm-ups and
+11 timed in-process `scanDocuments` calls per implementation in rotating
+order. Configuration loading and process startup were outside the timer.
+A separate warm-up trace counted callback, synchronous and promise directory
+reads. The checks compared the expected document or diagnostic paths and
+the full result against the initial PR implementation at `82182d1`.
+
+Each cell gives median milliseconds / total directory reads. A dash means
+the results were wrong.
+
+| Case                                     | Globby 16.2.2 | Root-only Globby | Secretlint 14.1.0 |
+| ---------------------------------------- | ------------: | ---------------: | ----------------: |
+| Small tree                               |    11.21 / 44 |       10.29 / 22 |        12.44 / 22 |
+| `Saved/*`                                |  45.86 / 2646 |     29.11 / 1323 |         9.42 / 23 |
+| `Saved/**`                               |  26.24 / 1345 |        9.42 / 22 |         8.65 / 23 |
+| `Saved/`                                 |    13.88 / 44 |        9.29 / 22 |         9.12 / 22 |
+| Root rule restores one group             |  46.13 / 2646 |     27.93 / 1323 |         9.66 / 36 |
+| Nested rule restores one group           |  47.75 / 2646 |                — |         9.95 / 36 |
+| Only nested rules exclude groups         |  30.30 / 1446 |                — |         9.40 / 23 |
+| Visible nested configuration             |  45.27 / 2646 |     27.23 / 1323 |         9.68 / 36 |
+| Recursive inventory of one ignored group |  18.25 / 1336 |        1.95 / 13 |          0.91 / 2 |
+| All groups visible                       |  81.75 / 2646 |     63.12 / 1323 |     117.42 / 1323 |
+| `saved/*` with Git case folding          |  44.40 / 2646 |     27.00 / 1323 |         8.52 / 23 |
+
+With `Saved/*`, Globby 17.0.0 took 47.47 ms and made 2,646 reads.
+Globby 16.2.2 with a hard `Saved/**` exclusion took 10.57 ms and made 44
+reads, but hid re-included files and a visible nested configuration. Globster
+took 8.44 ms and the custom walker took 8.43 ms, both with 23 reads.
+Only the root, `docs`, its 20 children and `Saved` need listing in this case.
 
 ## Recommendation
 
-Use Globby 16.2.2 if the goal is to make Waymark's application code smaller and
-delegate traversal and `.gitignore` correctness to a maintained library.
-One filtered Globby search can return Markdown/MDX candidates and visible
-nested `waymark.yaml` and `waymark.yml` files together. Waymark only needs to
-partition and sort those paths before validation.
-
-Do not switch to Node's built-in glob merely to remove dependencies: because it
-does not understand `.gitignore`, that choice retains the hardest custom code.
-`fast-glob` and `tinyglobby` have the same limitation. Globby is the only
-evaluated option that materially simplifies the current scanner while meeting
-its Git-ignore requirements.
+Delegate traversal and Git rule precedence to `@secretlint/walker`. Keep
+Waymark's scope and configuration exclusions independent of Git negations.
+Use a file filter for patterns such as `docs/*` so they keep their existing
+Waymark meaning. Case folding follows the usual Windows and macOS defaults.
+An explicit Git `core.ignoreCase` override is not read. Recheck the fully
+visible case before adopting this approach for workloads dominated by large
+trees with few ignored directories.

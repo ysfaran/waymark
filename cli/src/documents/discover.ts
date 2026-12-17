@@ -1,16 +1,21 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import ignore, { type Ignore } from "ignore";
+import { walk } from "@secretlint/walker";
 import picomatch from "picomatch";
 
 import { allowedConfigFileNames } from "../configuration/index.js";
-import { isErrorWithCode, pathExists } from "../filesystem.js";
+import { pathExists } from "../filesystem.js";
 
-type PendingDirectory = { directory: string; parentRules: Ignore };
+async function findGitRoot(rootPath: string): Promise<string> {
+  for (let dir = rootPath; ; dir = dirname(dir)) {
+    if (await pathExists(join(dir, ".git"))) return dir;
+    if (dir === dirname(dir)) return rootPath;
+  }
+}
 
-// Bound concurrent directory and ignore-file reads even in very wide trees.
-const directoryBatchSize = 32;
+function escapeGitPattern(path: string): string {
+  return path.replace(/[\\*?[\]]/g, "\\$&");
+}
 
 export async function discoverPaths({
   rootPath,
@@ -21,141 +26,53 @@ export async function discoverPaths({
   scope: { relativeDirectoryPath: string; recursive: boolean } | undefined;
   ignorePatterns: string[];
 }): Promise<string[]> {
-  const patterns = [
-    "**/.git",
-    "**/.agents/skills/**",
-    "**/.claude/skills/**",
-    "**/CLAUDE.md",
-    "**/AGENTS.md",
-    ...ignorePatterns,
-  ];
-  const options = { dot: true, nobrace: true, noext: true };
-  const ignoreFile = picomatch(patterns, options);
-  // A wildcard basename such as docs/* excludes matching files, but only
-  // a directory name or a trailing /** excludes the whole subtree.
-  const ignoreDirectory = picomatch(
-    patterns.filter(
-      (pattern) => pattern.endsWith("/**") || !/[*?]/.test(basename(pattern)),
-    ),
-    options,
-  );
-  const gitRoot = await findGitRoot(rootPath);
-  const rootPrefix = directoryPrefix(relative(gitRoot, rootPath));
-  const target = directoryPrefix(scope?.relativeDirectoryPath ?? "");
-  const paths: string[] = [];
+  const cwd = await findGitRoot(rootPath);
+  const root = relative(cwd, rootPath);
+  const target = join(root, scope?.relativeDirectoryPath ?? "");
 
-  // A scoped inventory needs the rules on the way to its starting directory,
-  // but does not need to list the ancestors or any sibling directories.
-  let inherited = ignore();
-  let prefix = "";
-  for (const part of (rootPrefix + target).split("/")) {
-    if (!part) break;
-    try {
-      if ((await lstat(join(gitRoot, prefix, ".gitignore"))).isFile()) {
-        inherited = await addGitIgnore(gitRoot, prefix, inherited);
-      }
-    } catch (error) {
-      if (!isErrorWithCode(error, "ENOENT")) throw error;
+  // Keep the walk rooted at Git so ancestor rules apply. Restrict each
+  // level to the next directory on the way to the requested inventory.
+  const scopeRules: string[] = [];
+  let prefix = "/";
+  if (target !== ".") {
+    for (const part of target.split(sep)) {
+      scopeRules.push(prefix + "*");
+      prefix += escapeGitPattern(part) + "/";
+      scopeRules.push("!" + prefix);
     }
-    prefix += part + "/";
-    if (inherited.ignores(prefix)) return [];
-    const directory = prefix.slice(rootPrefix.length);
-    if (directory && excludedDirectory(directory)) return [];
   }
+  if (scope?.recursive === false) scopeRules.push(prefix + "*/");
 
-  function excludedDirectory(directory: string): boolean {
-    return (
-      ignoreDirectory(directory) || ignoreDirectory(directory.slice(0, -1))
-    );
-  }
-
-  const pending: PendingDirectory[] = [
-    { directory: target, parentRules: inherited },
-  ];
-
-  async function visit({
-    directory,
-    parentRules,
-  }: PendingDirectory): Promise<void> {
-    const entries = await readdir(join(rootPath, directory), {
-      withFileTypes: true,
-    });
-    const rules = entries.some(
-      (entry) => entry.isFile() && entry.name === ".gitignore",
-    )
-      ? await addGitIgnore(gitRoot, rootPrefix + directory, parentRules)
-      : parentRules;
-    for (const entry of entries) {
-      const path = directory + entry.name;
-      if (entry.isDirectory()) {
-        const child = path + "/";
-        if (
-          scope?.recursive === false ||
-          excludedDirectory(child) ||
-          rules.ignores(rootPrefix + child)
-        ) {
-          continue;
-        }
-        pending.push({ directory: child, parentRules: rules });
-      } else if (
-        entry.isFile() &&
-        isCandidate(entry.name) &&
-        !ignoreFile(path) &&
-        !rules.ignores(rootPrefix + path)
-      ) {
-        paths.push(path);
-      }
+  const exclude = [".git/", "**/.agents/skills/", "**/.claude/skills/"];
+  const filePatterns = ["**/CLAUDE.md", "**/AGENTS.md"];
+  const base = root
+    ? "/" + escapeGitPattern(root.split(sep).join("/")) + "/"
+    : "/";
+  for (const pattern of ignorePatterns) {
+    // A Waymark glob like docs/* matches direct files, while docs/**
+    // excludes the entire subtree.
+    if (!pattern.endsWith("/**") && /[*?]/.test(basename(pattern))) {
+      filePatterns.push(pattern);
+    } else {
+      exclude.push(base + pattern.replace(/^\.\//, "").replace(/\/\*\*$/, "/"));
     }
   }
 
-  while (pending.length > 0) {
-    await Promise.all(pending.splice(-directoryBatchSize).map(visit));
-  }
-  return paths;
-}
-
-function directoryPrefix(path: string): string {
-  return path ? path.split(sep).join("/") + "/" : "";
-}
-
-function isCandidate(name: string): boolean {
-  return (
-    name.endsWith(".md") ||
-    name.endsWith(".mdx") ||
-    allowedConfigFileNames.some((fileName) => name === fileName)
-  );
-}
-
-async function findGitRoot(rootPath: string): Promise<string> {
-  for (let path = rootPath; ; path = dirname(path)) {
-    if (await pathExists(join(path, ".git"))) return path;
-    if (dirname(path) === path) return rootPath;
-  }
-}
-
-async function addGitIgnore(
-  gitRoot: string,
-  directory: string,
-  inherited: Ignore,
-): Promise<Ignore> {
-  const source = await readFile(join(gitRoot, directory, ".gitignore"), "utf8");
-  if (!directory) return ignore().add(source);
-
-  // Keep the rules in a single matcher so a nested negation can undo a
-  // parent exclusion before the matcher checks the path's ancestors.
-  const base = "/" + directory.replace(/[\\*?[\]]/g, "\\$&");
-  const rules = ignore().add(inherited);
-  for (const line of source.replace(/^\uFEFF/, "").split(/\r?\n/)) {
-    if (!line || line.startsWith("#")) continue;
-    const negative = line.startsWith("!");
-    const pattern = negative ? line.slice(1) : line;
-    const trimmed = pattern.trimEnd();
-    if (!trimmed || trimmed === "/") continue;
-    const anchored = trimmed.slice(0, -1).includes("/");
-    const relativePattern = anchored
-      ? pattern.replace(/^\//, "")
-      : "**/" + pattern;
-    rules.add((negative ? "!" : "") + base + relativePattern);
-  }
-  return rules;
+  const paths = await walk({
+    cwd,
+    patterns: [
+      "**/*.md",
+      "**/*.mdx",
+      "**/{" + allowedConfigFileNames.join(",") + "}",
+    ],
+    ignoreFiles: [".gitignore"],
+    ignoreCase: process.platform === "win32" || process.platform === "darwin",
+    followSymlinks: false,
+    extraIgnorePatterns: exclude,
+    extraIgnoreSources: [scopeRules],
+  });
+  const ignored = picomatch(filePatterns, { dot: true });
+  return paths
+    .map((path) => relative(rootPath, path).split(sep).join("/"))
+    .filter((path) => !ignored(path));
 }

@@ -1,29 +1,37 @@
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import fs from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { join, relative, sep } from "node:path";
 
-import { expect, vi } from "vitest";
+import { afterAll, expect, vi } from "vitest";
 
 import { integrationTest } from "../cli-test-fixture.js";
 import { loadConfiguration } from "../configuration/index.js";
 import { scanDocuments } from "./scan.js";
 
-vi.mock(import("node:fs/promises"), { spy: true });
+// The walker imports named fs functions. Keep the spies visible to ESM callers.
+const readdir = vi.spyOn(fs, "readdir");
+const readdirSync = vi.spyOn(fs, "readdirSync");
+syncBuiltinESMExports();
+afterAll(() => {
+  vi.restoreAllMocks();
+  syncBuiltinESMExports();
+});
 
-async function scan(rootPath: string, directory?: string) {
+async function scan(rootPath: string, directory?: string, recursive = true) {
   const loaded = await loadConfiguration(rootPath);
   if (loaded.kind === "invalid") throw new Error("Invalid test configuration");
-  vi.mocked(readdir).mockClear();
+  readdir.mockClear();
+  readdirSync.mockClear();
   const result = await scanDocuments({
     ...loaded,
     scope: directory
-      ? { directoryPath: join(rootPath, directory), recursive: true }
+      ? { directoryPath: join(rootPath, directory), recursive }
       : undefined,
   });
-  const reads = vi
-    .mocked(readdir)
-    .mock.calls.map(([path]) =>
-      relative(loaded.rootPath, String(path)).split(sep).join("/"),
-    );
+  const reads = [...readdir.mock.calls, ...readdirSync.mock.calls].map(
+    ([path]) => relative(loaded.rootPath, String(path)).split(sep).join("/"),
+  );
   return { result, reads: reads.sort() };
 }
 
@@ -101,11 +109,11 @@ integrationTest(
     await writeFile(join(rootPath, "Saved/Logs/visible.md"), document);
 
     expect(await scan(rootPath, "Saved/Other")).toMatchObject({
-      reads: [],
+      reads: ["", "..", "Saved"],
       result: { kind: "valid", documents: [] },
     });
     expect(await scan(rootPath, "Saved/Logs")).toMatchObject({
-      reads: ["Saved/Logs"],
+      reads: ["", "..", "Saved", "Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
     });
   },
@@ -126,6 +134,36 @@ integrationTest(
     expect(await scan(rootPath)).toMatchObject({
       reads: ["", "Saved", "Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
+    });
+  },
+);
+
+integrationTest(
+  "a non-recursive inventory treats glob characters in the directory name literally",
+  async ({ temporaryRepositoryPath: rootPath }) => {
+    await mkdir(join(rootPath, "docs/[abc]/deep"), { recursive: true });
+    await mkdir(join(rootPath, "docs/a"));
+    await writeFile(join(rootPath, "waymark.yml"), configuration);
+    await writeFile(join(rootPath, "docs/[abc]/guide.md"), document);
+    await writeFile(join(rootPath, "docs/[abc]/deep/waymark.yml"), "");
+    await writeFile(join(rootPath, "docs/a/waymark.yml"), "");
+    expect(await scan(rootPath, "docs/[abc]", false)).toMatchObject({
+      reads: ["", "docs", "docs/[abc]"],
+      result: { kind: "valid", documents: [{ path: "docs/[abc]/guide.md" }] },
+    });
+  },
+);
+
+integrationTest.runIf(process.platform === "win32")(
+  "Git ignore rules match directory names case-insensitively on Windows",
+  async ({ temporaryRepositoryPath: rootPath }) => {
+    await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
+    await writeFile(join(rootPath, "waymark.yml"), configuration);
+    await writeFile(join(rootPath, ".gitignore"), "saved/*\n");
+    await writeFile(join(rootPath, "Saved/Logs/waymark.yml"), "");
+    expect(await scan(rootPath)).toMatchObject({
+      reads: ["", "Saved"],
+      result: { kind: "valid", documents: [] },
     });
   },
 );
