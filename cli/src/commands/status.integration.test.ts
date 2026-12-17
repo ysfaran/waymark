@@ -86,7 +86,7 @@ integrationTest(
     );
     expect(result.stderr).toBe(
       "error: waymark.yaml: exclude: Unknown field.\n" +
-        "error: waymark.yaml: ignore: Expected a sequence of ignore globs.\n" +
+        "error: waymark.yaml: ignore: Expected a sequence of ignore patterns.\n" +
         "error: waymark.yaml: kinds.Bad_ID: Description must be a non-empty string.\n" +
         "error: waymark.yaml: kinds.Bad_ID: Identifier must use lowercase kebab-case.\n" +
         "error: waymark.yaml: mystery: Unknown field.\n" +
@@ -150,10 +150,16 @@ integrationTest(
         "  guide: Guides\n" +
         "tags: {}\n" +
         "ignore:\n" +
-        "  - generated/**\n",
+        "  - generated/**\n" +
+        "  - '!ignored/'\n" +
+        "  - '!**/.git/'\n",
       "utf8",
     );
-    await writeFile(join(repositoryPath, ".gitignore"), "ignored/\n", "utf8");
+    await writeFile(
+      join(repositoryPath, ".gitignore"),
+      "ignored/\n!generated/**\n",
+      "utf8",
+    );
     const registeredDocument =
       "---\nkind: guide\ndescription: A guide\n---\n# Guide\n";
     await writeFile(
@@ -618,7 +624,7 @@ integrationTest(
         "kinds: {}\n" +
         "tags: {}\n" +
         "ignore:\n" +
-        "  - '!docs/**'\n" +
+        "  - '  '\n" +
         "  - 42\n" +
         "  - ''\n",
       "utf8",
@@ -636,11 +642,11 @@ integrationTest(
     );
     expect(result.stderr).toBe(
       "error: waymark.yaml: ignore.0: " +
-        "Negation is not supported in ignore globs.\n" +
+        "Ignore pattern must be a non-empty string.\n" +
         "error: waymark.yaml: ignore.1: " +
-        "Ignore glob must be a non-empty string.\n" +
+        "Ignore pattern must be a non-empty string.\n" +
         "error: waymark.yaml: ignore.2: " +
-        "Ignore glob must be a non-empty string.\n",
+        "Ignore pattern must be a non-empty string.\n",
     );
   },
 );
@@ -807,37 +813,41 @@ integrationTest(
 );
 
 integrationTest(
-  "status rejects configured ignore syntax beyond supported wildcards",
+  "status applies Git patterns relative to the Waymark configuration",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
+    const root = join(repositoryPath, "project");
+    await mkdir(join(repositoryPath, ".git"));
+    await mkdir(join(root, "docs", "build"), { recursive: true });
     await writeFile(
-      join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
-        "kinds: {}\n" +
-        "tags: {}\n" +
+      join(root, "waymark.yaml"),
+      "kinds: {}\ntags: {}\n" +
         "ignore:\n" +
-        "  - 'docs/!(private)/**'\n" +
-        "  - 'docs/{one,two}.md'\n" +
-        "  - 'docs/[ab].md'\n",
-      "utf8",
+        "  - /draft.md\n" +
+        "  - build/\n" +
+        "  - '*.mdx'\n" +
+        "  - docs/[ab].md\n" +
+        "  - '!docs/b.md'\n" +
+        "  - '!AGENTS.md'\n",
     );
+    for (const path of [
+      "draft.md",
+      "docs/build/waymark.yml",
+      "docs/notes.mdx",
+      "docs/a.md",
+      "docs/AGENTS.md",
+    ]) {
+      await writeFile(join(root, path), "---\nwaymark: [unterminated\n---\n");
+    }
+    await writeFile(join(root, "docs/draft.md"), "# Draft\n");
+    await writeFile(join(root, "docs/b.md"), "# B\n");
 
     const result = runWaymark({
       arguments: ["status"],
-      workingDirectoryPath: repositoryPath,
+      workingDirectoryPath: root,
     });
 
-    expect(result.status).toBe(1);
-    const canonicalRepositoryPath = await realpath(repositoryPath);
-    expect(result.stdout).toBe(
-      `Root: ${canonicalRepositoryPath}\nStatus: invalid\n`,
-    );
-    expect(result.stderr).toBe(
-      "error: waymark.yaml: ignore.0: " +
-        "Only *, ?, and ** wildcard syntax is supported.\n" +
-        "error: waymark.yaml: ignore.1: " +
-        "Only *, ?, and ** wildcard syntax is supported.\n" +
-        "error: waymark.yaml: ignore.2: " +
-        "Only *, ?, and ** wildcard syntax is supported.\n",
-    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Unregistered Documents: 2\n");
+    expect(result.stderr).toBe("");
   },
 );

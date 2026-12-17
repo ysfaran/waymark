@@ -27,7 +27,8 @@ The scanner must:
 - always exclude `.git`;
 - apply `.gitignore` files using their directory-relative precedence and
   negation rules;
-- add configuration-root-relative ignore globs without negation;
+- apply ordered Git patterns relative to the Waymark configuration, with
+  exceptions independent of `.gitignore`;
 - not follow symbolic links;
 - return deterministic repository-relative paths; and
 - reject nested `waymark.yaml` and `waymark.yml` files within the effective,
@@ -43,9 +44,8 @@ does not need to enter them to find either documents or nested configurations.
 `node:fs/promises.glob()` is stable in Node 24. It accepts multiple inclusion
 patterns, an `exclude` filter or exclusion patterns, and defaults to not
 following directory symlinks. It returns an async iterator, so it is sufficient
-for basic Markdown/MDX discovery and Waymark's additive configured ignore
-patterns.
-It does not read or interpret `.gitignore` files.
+for basic Markdown/MDX discovery. It does not interpret `.gitignore` files or
+support negation in exclusion patterns.
 
 Consequently, using Node's glob alone would still require Waymark to discover
 nested `.gitignore` files and apply their scoped precedence and re-inclusion
@@ -273,7 +273,8 @@ The table reports median milliseconds for `waymark status` on a warm filesystem.
 | 102,122 files with `Saved/*`                               |    403 |        198 |           185 |
 | Same files, all visible                                    |    459 |        857 |           365 |
 
-The timings describe local prototypes. File layout, background load and
+The timings describe local prototypes from before Waymark adopted Git syntax
+for configured exclusions. File layout, background load and
 filesystem caching affect absolute times.
 
 ## Recommendation
@@ -282,7 +283,12 @@ Use `fdir` for traversal and `ignore` for Git pattern matching. Load rules
 once per directory per scan and apply them before descending. Waymark owns
 the translation of nested rules to Git-root-relative patterns, so retain
 coverage for anchored rules, negations, and literal directory names.
-Keep configured exclusions independent of Git negations. A Waymark glob
-such as `docs/*` excludes direct files while `docs/**` prunes the subtree.
+
+Use the same matcher for configured patterns, with a separate rule list
+relative to the Waymark root. This keeps a negation in one source from
+overriding an exclusion in the other. Append built-in exclusions last.
+In either source, `docs/*` excludes direct children, including directories.
+A later `!docs/*/` keeps those directories open for discovery.
+
 Case folding follows the Windows and macOS defaults. The scanner does
 not read an explicit Git `core.ignoreCase` override.

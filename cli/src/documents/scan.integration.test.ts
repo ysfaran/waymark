@@ -120,17 +120,31 @@ integrationTest(
 );
 
 integrationTest(
-  "a Waymark file glob leaves deeper documents visible and a subtree glob prunes them",
+  "Waymark rules prune matching directories unless a later rule restores them",
   async ({ temporaryRepositoryPath: rootPath }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Saved/Other"));
     await writeFile(
       join(rootPath, "waymark.yml"),
-      configuration + 'ignore: ["Saved/*", "Saved/Other/**"]\n',
+      configuration + 'ignore: ["Saved/*"]\n',
     );
     await writeFile(join(rootPath, "Saved/hidden.md"), document);
     await writeFile(join(rootPath, "Saved/Logs/visible.md"), document);
 
+    expect(await scan(rootPath)).toMatchObject({
+      reads: ["", "Saved"],
+      result: { kind: "valid", documents: [] },
+    });
+
+    await writeFile(
+      join(rootPath, "waymark.yml"),
+      configuration +
+        'ignore: ["Saved/*", "!Saved/Logs/", "!Saved/Other/guide.md"]\n',
+    );
+    expect(await scan(rootPath, "Saved/Other")).toMatchObject({
+      reads: [],
+      result: { kind: "valid", documents: [] },
+    });
     expect(await scan(rootPath)).toMatchObject({
       reads: ["", "Saved", "Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
@@ -155,11 +169,16 @@ integrationTest(
 );
 
 integrationTest.runIf(process.platform === "win32")(
-  "Git ignore rules match directory names case-insensitively on Windows",
+  "Git and Waymark rules match directory names case-insensitively on Windows",
   async ({ temporaryRepositoryPath: rootPath }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
-    await writeFile(join(rootPath, "waymark.yml"), configuration);
+    await mkdir(join(rootPath, "Build"));
+    await writeFile(
+      join(rootPath, "waymark.yml"),
+      configuration + "ignore: [build/]\n",
+    );
     await writeFile(join(rootPath, ".gitignore"), "saved/*\n");
+    await writeFile(join(rootPath, "Build/waymark.yml"), "");
     await writeFile(join(rootPath, "Saved/Logs/waymark.yml"), "");
     expect(await scan(rootPath)).toMatchObject({
       reads: ["", "Saved"],

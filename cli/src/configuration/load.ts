@@ -13,30 +13,10 @@ export const allowedConfigFileNames = [
   "waymark.yaml",
 ] as const;
 
+const invalidIgnorePattern = "Ignore pattern must be a non-empty string.";
 const ignorePatternSchema = z
-  .string({ error: "Ignore glob must be a non-empty string." })
-  .superRefine((pattern, context) => {
-    if (pattern.trim() === "") {
-      context.addIssue({
-        code: "custom",
-        message: "Ignore glob must be a non-empty string.",
-      });
-      return;
-    }
-    if (pattern.startsWith("!")) {
-      context.addIssue({
-        code: "custom",
-        message: "Negation is not supported in ignore globs.",
-      });
-      return;
-    }
-    if (/[![\]{}()]/.test(pattern)) {
-      context.addIssue({
-        code: "custom",
-        message: "Only *, ?, and ** wildcard syntax is supported.",
-      });
-    }
-  });
+  .string({ error: invalidIgnorePattern })
+  .refine((pattern) => pattern.trim() !== "", { error: invalidIgnorePattern });
 
 export type ConfigurationDeclaration = {
   description: string;
@@ -98,7 +78,7 @@ const configurationSchema = z
       tags: configurationDeclarationsSchema,
       ignore: z
         .array(ignorePatternSchema, {
-          error: "Expected a sequence of ignore globs.",
+          error: "Expected a sequence of ignore patterns.",
         })
         .default([]),
     },

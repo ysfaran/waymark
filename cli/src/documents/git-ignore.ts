@@ -12,9 +12,11 @@ export async function findGitRoot(rootPath: string): Promise<string> {
   }
 }
 
-const options = {
-  ignorecase: process.platform === "win32" || process.platform === "darwin",
-};
+export function createIgnoreMatcher(): Ignore {
+  return ignore({
+    ignorecase: process.platform === "win32" || process.platform === "darwin",
+  });
+}
 
 // A nested negation can restore a directory excluded by an ancestor rule.
 // Keep both rules in one matcher, relative to the same Git root.
@@ -25,7 +27,7 @@ function addLocalRules(
 ): Ignore {
   if (!directory) return parent.add(source);
   const prefix = "/" + directory.replace(/[\\*?[\]]/g, "\\$&") + "/";
-  const rules = ignore(options).add(parent);
+  const rules = createIgnoreMatcher().add(parent);
   for (const line of source.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     if (!line || line.startsWith("#")) continue;
     const negated = line.startsWith("!");
@@ -46,7 +48,9 @@ export function createGitIgnore(gitRoot: string) {
     const cached = cache.get(directory);
     if (cached) return cached;
     const parent =
-      directory === gitRoot ? ignore(options) : rulesFor(dirname(directory));
+      directory === gitRoot
+        ? createIgnoreMatcher()
+        : rulesFor(dirname(directory));
     const file = join(directory, ".gitignore");
     const rules = lstatSync(file, { throwIfNoEntry: false })?.isFile()
       ? addLocalRules(

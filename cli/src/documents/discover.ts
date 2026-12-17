@@ -1,10 +1,13 @@
-import { basename, join, relative, resolve, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 import { fdir } from "fdir";
-import picomatch from "picomatch";
 
 import { allowedConfigFileNames } from "../configuration/index.js";
-import { createGitIgnore, findGitRoot } from "./git-ignore.js";
+import {
+  createGitIgnore,
+  createIgnoreMatcher,
+  findGitRoot,
+} from "./git-ignore.js";
 
 function isCandidate(path: string): boolean {
   return (
@@ -29,32 +32,23 @@ export async function discoverPaths({
   const projectPath = (path: string) =>
     relative(rootPath, path).split(sep).join("/");
 
-  const patterns = [
-    "**/.git",
-    "**/.agents/skills/**",
-    "**/.claude/skills/**",
-    "**/CLAUDE.md",
-    "**/AGENTS.md",
-    ...ignorePatterns,
-  ];
-  const options = { dot: true, nobrace: true, noext: true };
-  const ignoreFile = picomatch(patterns, options);
-  // A Waymark glob like docs/* matches direct files, while docs/** prunes the subtree.
-  const ignoreDirectory = picomatch(
-    patterns.filter(
-      (pattern) => pattern.endsWith("/**") || !/[*?]/.test(basename(pattern)),
-    ),
-    options,
-  );
+  // Built-ins come last so a configured negation cannot override them.
+  const waymarkIgnored = createIgnoreMatcher()
+    .add(ignorePatterns)
+    .add([
+      ".git/",
+      "**/.agents/skills/",
+      "**/.claude/skills/",
+      "CLAUDE.md",
+      "AGENTS.md",
+    ]);
 
   function excluded(path: string, directory: boolean) {
     if (gitIgnored(path, directory)) return true;
     const name = projectPath(path);
-    // Waymark globs only apply below the configuration root.
+    // Waymark rules only apply below the configuration root.
     if (!name || name === ".." || name.startsWith("../")) return false;
-    return directory
-      ? ignoreDirectory(name) || ignoreDirectory(name + "/")
-      : ignoreFile(name);
+    return waymarkIgnored.ignores(directory ? name + "/" : name);
   }
 
   // Check each ancestor without listing siblings or entering an excluded scope.

@@ -28,6 +28,7 @@ Each document has three searchable metadata dimensions:
 - [Quick start](#quick-start)
 - [Commands](#commands)
   - [`waymark init`](#waymark-init)
+    - [Ignoring files and directories](#ignoring-files-and-directories)
   - [`waymark status`](#waymark-status)
   - [`waymark show`](#waymark-show)
   - [`waymark find`](#waymark-find)
@@ -121,23 +122,47 @@ scopes are flat declared identifiers: they express applicability independently
 of file paths and do not inherit from one another. Documents may omit `scopes`
 unless `require-scopes: true` is configured.
 
-To skip generated or vendored documentation during discovery, add `ignore`
-patterns:
-
-```yaml
-# Skip generated or vendored documentation during discovery.
-ignore:
-  - docs/generated/**
-  - vendor/**
-```
-
-Ignore patterns are relative to the repository root and support `*`, `?` and
-`**` wildcards. Waymark also honors `.gitignore` automatically and always skips
-Git directories, `.agents/skills/`, `.claude/skills/`, `CLAUDE.md`, and `AGENTS.md`
-at any depth.
-
 `init` never overwrites an existing configuration and does not allow a nested
 configuration beneath another Waymark root.
+
+#### Ignoring files and directories
+
+Waymark automatically respects `.gitignore` files. To hide additional paths
+from Waymark, add `ignore` to `waymark.yml` or `waymark.yaml`. Each entry uses
+[Git ignore syntax](https://git-scm.com/docs/gitignore#_pattern_format)
+relative to the directory containing the configuration. Use `/` as the path
+separator on every platform. Matching ignores case on Windows and macOS.
+
+```yaml
+ignore:
+  - vendor/ # Skip vendor directories at any depth
+  - /docs/generated/ # Skip only this directory at the Waymark root
+  - /drafts/* # Skip every direct child of drafts
+  - "!/drafts/guide.md" # Keep this one file
+```
+
+The last matching rule wins within `ignore`. Quote patterns beginning with
+`!`, `*` or `#` so YAML reads them as strings. Waymark skips excluded directories
+entirely, including any nested configurations. A rule like `/drafts/` would
+prevent the exception above from working because Waymark would never enter
+the directory.
+
+Waymark and Git rules apply independently. A `!` rule can only undo an
+exclusion from the same source. Waymark always skips `.git/`, `.agents/skills/`,
+`.claude/skills/`, `CLAUDE.md` and `AGENTS.md` at any depth. It checks paths
+regardless of whether Git tracks them.
+
+**Migrating from earlier Waymark globs**
+
+| Previous pattern | What it matches now                                    | How to keep the previous behavior                                    |
+| ---------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `docs/*`         | Direct files and directories, including their contents | Use `docs/*` followed by `'!docs/*/'` to keep subdirectories visible |
+| `*.md`           | Markdown files at any depth                            | Use `/*.md` for files at the root                                    |
+| `vendor/`        | Directories named `vendor` at any depth                | Use `/vendor/` for the root directory only                           |
+| `./docs/`        | No paths                                               | Use `/docs/`                                                         |
+
+Existing patterns such as `docs/generated/**` and `vendor/**` still exclude
+all descendants of those directories.
 
 ### `waymark status`
 
@@ -331,7 +356,7 @@ Find Markdown and MDX files that are missing Waymark metadata:
 npx waymark ls -R --unregistered docs
 ```
 
-`ls` respects `.gitignore`, Waymark ignore patterns and Git directory boundaries.
+`ls` respects the same [ignore rules](#ignoring-files-and-directories) as `status`.
 The selected directory must be inside the repository root.
 
 ### `waymark help`
