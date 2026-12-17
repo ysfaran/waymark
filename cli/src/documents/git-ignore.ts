@@ -34,16 +34,18 @@ export function createIgnoreMatcher(): Ignore {
 export function gitMatchText(text: string): string {
   return text.replace(/\P{ASCII}+/gu, (part) => {
     let encoded = "";
+
     for (const byte of Buffer.from(part)) {
       encoded += String.fromCharCode(0xe000 + byte);
     }
+
     return encoded;
   });
 }
 
 // A nested negation can restore a directory excluded by an ancestor rule.
 // Keep both rules in one matcher, relative to the same Git root.
-function addLocalRules({
+function addDirectoryIgnoreRules({
   parent,
   directory,
   source,
@@ -54,19 +56,26 @@ function addLocalRules({
 }): Ignore {
   const patterns = source.replace(/^\uFEFF/, "");
   if (!directory) return parent.add(gitMatchText(patterns));
+
   const prefix = "/" + directory.replace(/[\\*?[\]]/g, "\\$&") + "/";
   const rules = createIgnoreMatcher().add(parent);
+
   for (const line of patterns.split(/\r?\n/)) {
     if (!line || line.startsWith("#")) continue;
+
     const negated = line.startsWith("!");
     const pattern = negated ? line.slice(1) : line;
+
     const trimmed = pattern.trimEnd();
     if (!trimmed || trimmed === "/") continue;
+
     // A slash at the end alone restricts the match to directories at any depth.
     const anchored = trimmed.slice(0, -1).includes("/");
     const local = anchored ? pattern.replace(/^\//, "") : "**/" + pattern;
+
     rules.add(gitMatchText((negated ? "!" : "") + prefix + local));
   }
+
   return rules;
 }
 
@@ -78,18 +87,21 @@ export function createGitIgnore(
   function rulesFor(directory: string): Ignore {
     const cached = cache.get(directory);
     if (cached) return cached;
+
     const parent =
       directory === gitRoot
         ? createIgnoreMatcher()
         : rulesFor(dirname(directory));
+
     const file = join(directory, ".gitignore");
     const rules = lstatSync(file, { throwIfNoEntry: false })?.isFile()
-      ? addLocalRules({
+      ? addDirectoryIgnoreRules({
           parent,
           directory: relative(gitRoot, directory).split(sep).join("/"),
           source: readFileSync(file, "utf8"),
         })
       : parent;
+
     cache.set(directory, rules);
     return rules;
   }
