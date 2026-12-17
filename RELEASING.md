@@ -9,6 +9,11 @@ tags: [agents, release]
 Waymark uses Release Please, GitHub Actions, and npm trusted publishing. No
 long-lived npm token is stored in GitHub.
 
+Waymark stays on `0.x` until we deliberately choose `1.0.0` based on experience
+in real projects. During beta, breaking changes get the same minor version
+bump as features. Keep `bump-minor-pre-major` enabled and check that the
+release PR lists each breaking change and its migration in the changelog.
+
 ## How releases work
 
 CI checks pull requests. Separately, Release Please updates a release pull
@@ -17,9 +22,8 @@ semantic version and the generated changelog:
 
 - `fix:` creates a patch release.
 - `feat:` creates a minor release.
-- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer creates a minor release
-  while Waymark is in the `0.x` beta series. After `1.0.0`, breaking changes
-  create a major release.
+- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer marks a breaking change.
+  From `1.0.0` onward, breaking changes create a major release.
 - Other types such as `docs:`, `test:`, and `chore:` do not create a release by
   themselves.
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { test } from "vitest";
 
-const tsxLoaderPath = fileURLToPath(import.meta.resolve("tsx"));
+const tsxLoaderUrl = import.meta.resolve("tsx");
 const waymarkCliPath = fileURLToPath(new URL("cli.ts", import.meta.url));
 
 export const integrationTest = test.extend<{
@@ -32,7 +32,7 @@ export function runWaymark({
 }): SpawnSyncReturns<string> {
   return spawnSync(
     process.execPath,
-    ["--import", tsxLoaderPath, waymarkCliPath, ...cliArguments],
+    ["--import", tsxLoaderUrl, waymarkCliPath, ...cliArguments],
     {
       cwd: workingDirectoryPath,
       encoding: "utf8",

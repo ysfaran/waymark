@@ -16,7 +16,7 @@ type FindOptions = {
   filter?: string;
   grep?: string;
   grepInvert?: string;
-  show?: string;
+  show?: string[];
   json?: boolean;
   tree?: boolean;
 };
@@ -36,26 +36,10 @@ type ProjectedDocument = {
 export function createFindCommand(): Command {
   return new Command("find")
     .description("Discover Waymark Documents")
-    .option(
-      "--scopes <identifiers>",
-      "match any scope (comma-separated, repeatable)",
-      collectOptionValue,
-    )
-    .option(
-      "-k, --kinds <identifiers>",
-      "match any kind (comma-separated, repeatable)",
-      collectOptionValue,
-    )
-    .option(
-      "-t, --tags <identifiers>",
-      "match any tag (comma-separated, repeatable)",
-      collectOptionValue,
-    )
-    .option(
-      "-T, --require-tags <identifiers>",
-      "require every tag (comma-separated, repeatable)",
-      collectOptionValue,
-    )
+    .option("--scopes <scope...>", "match any scope")
+    .option("-k, --kinds <kind...>", "match any kind")
+    .option("-t, --tags <tag...>", "match any tag")
+    .option("-T, --require-tags <tag...>", "require every tag")
     .option("-f, --filter <expression>", "match a boolean filter expression")
     .option(
       "-g, --grep <pattern>",
@@ -66,11 +50,17 @@ export function createFindCommand(): Command {
       "exclude bodies matching a regular expression (case-insensitive by default)",
     )
     .option(
-      "-s, --show <fields>",
-      "show only selected metadata fields (comma-separated; defaults to all)",
+      "-s, --show <field...>",
+      "show selected metadata fields (defaults to all)",
     )
     .option("--json", "return a flat JSON array")
     .option("--tree", "output documents as directory tree")
+    .addHelpText(
+      "after",
+      `
+Separate list values with spaces or commas, or repeat the option.
+  waymark find --kinds guide reference --tags gameplay abilities --show kind tags`,
+    )
     .action(async (options: FindOptions) => {
       const scopes = options.scopes ?? [];
       const kinds = options.kinds ?? [];
@@ -205,11 +195,11 @@ function projectDocument(
   return projection;
 }
 
-function parseShownFields(value: string | undefined): Set<ShownField> {
-  if (value === undefined) return new Set(SHOWN_FIELDS);
+function parseShownFields(values: string[] | undefined): Set<ShownField> {
+  if (values === undefined) return new Set(SHOWN_FIELDS);
 
   const shownFields = new Set<ShownField>();
-  for (const field of value.split(",")) {
+  for (const field of values.flatMap((value) => value.split(","))) {
     if (!isShownField(field)) {
       throw new Error(
         `Unknown find field "${field}". Expected scopes, kind, tags, or description.`,
@@ -338,13 +328,6 @@ function createTreeDirectory(): TreeDirectory {
     directories: new Map(),
     documents: new Map(),
   };
-}
-
-function collectOptionValue(
-  value: string,
-  previous: string[] | undefined,
-): string[] {
-  return [...(previous ?? []), value];
 }
 
 function parseIdentifierOptions({

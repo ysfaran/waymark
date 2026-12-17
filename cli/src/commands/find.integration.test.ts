@@ -82,25 +82,25 @@ integrationTest(
       );
     }
 
-    const result = runWaymark({
-      arguments: [
-        "find",
-        "--kinds",
-        "adr,convention",
-        "--tags",
-        "react,backend",
-        "--require-tags",
-        "review,typescript",
-      ],
-      workingDirectoryPath: repositoryPath,
-    });
+    const options = [
+      "--kinds adr convention --tags react backend --require-tags review typescript --show tags kind",
+      "-k adr convention -t react backend -T review typescript -s tags kind",
+      "--kinds adr,convention --tags react,backend --require-tags review,typescript --show tags,kind",
+      "-k adr -k convention -t react -t backend -T review -T typescript -s tags -s kind",
+    ];
+    for (const args of options) {
+      const result = runWaymark({
+        arguments: ["find", ...args.split(" ")],
+        workingDirectoryPath: repositoryPath,
+      });
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe(
-      "a.md [] [adr] [react,review,typescript] — a.md\n" +
-        "b.md [] [convention] [backend,review,typescript] — b.md\n",
-    );
-    expect(result.stderr).toBe("");
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "a.md [adr] [react,review,typescript]\n" +
+          "b.md [convention] [backend,review,typescript]\n",
+      );
+      expect(result.stderr).toBe("");
+    }
   },
 );
 
@@ -132,10 +132,23 @@ integrationTest(
       );
     }
 
-    const scopesResult = runWaymark({
-      arguments: ["find", "--scopes", "backend,search-service"],
-      workingDirectoryPath: repositoryPath,
-    });
+    for (const scopes of [
+      ["backend", "search-service"],
+      ["backend,search-service"],
+      ["backend", "--scopes", "search-service"],
+    ]) {
+      const result = runWaymark({
+        arguments: ["find", "--scopes", ...scopes],
+        workingDirectoryPath: repositoryPath,
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "a.md [backend] [adr] [] — a.md\n" +
+          "b.md [search-service] [guide] [] — b.md\n" +
+          "d.md [backend,search-service] [guide] [] — d.md\n",
+      );
+      expect(result.stderr).toBe("");
+    }
     const combinedResult = runWaymark({
       arguments: ["find", "--scopes", "backend", "--kinds", "guide"],
       workingDirectoryPath: repositoryPath,
@@ -145,13 +158,6 @@ integrationTest(
       workingDirectoryPath: repositoryPath,
     });
 
-    expect(scopesResult.status).toBe(0);
-    expect(scopesResult.stdout).toBe(
-      "a.md [backend] [adr] [] — a.md\n" +
-        "b.md [search-service] [guide] [] — b.md\n" +
-        "d.md [backend,search-service] [guide] [] — d.md\n",
-    );
-    expect(scopesResult.stderr).toBe("");
     expect(combinedResult.status).toBe(0);
     expect(combinedResult.stdout).toBe(
       "d.md [backend,search-service] [guide] [] — d.md\n",
@@ -375,6 +381,29 @@ integrationTest(
       expect(result.status).toBe(0);
       expect(result.stdout).toBe(expectedOutput);
       expect(result.stderr).toBe("");
+    }
+  },
+);
+
+integrationTest(
+  "find accepts only one argument per pattern or filter expression",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    for (const option of ["--grep", "--grep-invert", "--filter"]) {
+      const result = runWaymark({
+        arguments: [
+          "find",
+          "--show",
+          "kind",
+          "tags",
+          option,
+          "first",
+          "second",
+        ],
+        workingDirectoryPath: repositoryPath,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("too many arguments for 'find'");
     }
   },
 );
@@ -703,7 +732,7 @@ integrationTest(
 );
 
 integrationTest(
-  "find rejects empty, duplicate, and undeclared simple filter values",
+  "find rejects invalid identifiers and fields across list arguments",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
@@ -717,6 +746,20 @@ integrationTest(
 
     const invalidFilters = [
       [["--kinds", ""], "--kinds contains an empty identifier."],
+      [
+        ["-k", "guide", "game design"],
+        '--kinds contains undeclared kind "game design".',
+      ],
+      [["--tags", "react", ",react"], "--tags contains an empty identifier."],
+      [
+        ["-T", "react", "react"],
+        '--require-tags contains duplicate identifier "react".',
+      ],
+      [["-s", "kind,tags", "kind"], 'Duplicate find field "kind".'],
+      [
+        ["--show", "kind", "tags description"],
+        'Unknown find field "tags description". Expected scopes, kind, tags, or description.',
+      ],
       [
         ["--tags", "react", "--tags", "react"],
         '--tags contains duplicate identifier "react".',

@@ -130,7 +130,7 @@
     "waymark": {
       "source": "./skills",
       "sourceType": "local",
-      "computedHash": "9178fcc54f2cbe3921dd3651380896a6ee5da5cfaf15c28adba91bbae3410cea"
+      "computedHash": "61f1a1d71eebbe1fe5de93dad84474719da2b4c52940c993afe6134fe49c0c59"
     },
     "waymark-retro": {
       "source": "./skills",
