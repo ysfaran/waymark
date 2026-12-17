@@ -8,6 +8,7 @@ All notable changes to Waymark are documented in this file.
 ### ⚠ BREAKING CHANGES
 
 * **cli:** Put the category before --scopes in waymark show. Replace waymark show --scopes backend tags with waymark show tags --scopes backend.
+* **cli:** Waymark's `ignore` list now uses Git ignore syntax. For root-only matches, replace `*.md` with `/*.md` and `vendor/` with `/vendor/`. To ignore files directly under `docs` while keeping subdirectories visible, follow `docs/*` with `"!docs/*/"`.
 
 ### Features
 
