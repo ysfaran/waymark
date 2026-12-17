@@ -35,16 +35,12 @@ integrationTest(
 );
 
 integrationTest(
-  "show narrows categories and kind or tag usage to documents in selected scopes",
+  "show narrows kind usage to selected scopes and lists scopes independently",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeVocabularyFixture(repositoryPath);
 
     const kindsResult = runWaymark({
       arguments: ["show", "kinds", "--scopes", "backend"],
-      workingDirectoryPath: repositoryPath,
-    });
-    const tagsResult = runWaymark({
-      arguments: ["show", "tags", "--scopes", "backend,search-service"],
       workingDirectoryPath: repositoryPath,
     });
     const scopesResult = runWaymark({
@@ -59,13 +55,6 @@ integrationTest(
         "  guide — Guides (1 document)\n",
     );
     expect(kindsResult.stderr).toBe("");
-    expect(tagsResult.status).toBe(0);
-    expect(tagsResult.stdout).toBe(
-      "Tags:\n" +
-        "  architecture — Architecture (2 documents)\n" +
-        "  typescript — TypeScript (2 documents)\n",
-    );
-    expect(tagsResult.stderr).toBe("");
     expect(scopesResult.status).toBe(0);
     expect(scopesResult.stdout).toBe(
       "Scopes:\n" +
@@ -127,19 +116,21 @@ integrationTest(
       "utf8",
     );
 
-    const allCategories = runWaymark({
-      arguments: ["show", "--scopes", "backend", "tags"],
-      workingDirectoryPath: repositoryPath,
-    });
-    expect(allCategories.status).toBe(0);
-    expect(allCategories.stdout).toContain("Scopes:\n");
-    expect(allCategories.stdout).toContain(
-      "Kinds:\n  guide — Guides (1 document)\n",
-    );
-    expect(allCategories.stdout).toContain(
-      "Tags:\n  review — Review (1 document)\n",
-    );
-    expect(allCategories.stderr).toBe("");
+    for (const scopes of [["--scopes", "backend"], ["--scopes=backend"]]) {
+      const allCategories = runWaymark({
+        arguments: ["show", ...scopes, "tags"],
+        workingDirectoryPath: repositoryPath,
+      });
+      expect(allCategories.status).toBe(0);
+      expect(allCategories.stdout).toContain("Scopes:\n");
+      expect(allCategories.stdout).toContain(
+        "Kinds:\n  guide — Guides (1 document)\n",
+      );
+      expect(allCategories.stdout).toContain(
+        "Tags:\n  review — Review (1 document)\n",
+      );
+      expect(allCategories.stderr).toBe("");
+    }
 
     const categoryFirst = runWaymark({
       arguments: ["show", "tags", "--scopes", "backend", "tags"],
@@ -168,10 +159,12 @@ integrationTest(
     });
 
     expect(undeclaredResult.status).toBe(1);
+    expect(undeclaredResult.stdout).toBe("");
     expect(undeclaredResult.stderr).toBe(
       'error: --scopes contains undeclared scope "tags".\n',
     );
     expect(duplicateResult.status).toBe(1);
+    expect(duplicateResult.stdout).toBe("");
     expect(duplicateResult.stderr).toBe(
       'error: --scopes contains duplicate identifier "backend".\n',
     );

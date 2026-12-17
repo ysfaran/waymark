@@ -85,6 +85,8 @@ integrationTest(
     const options = [
       "--kinds adr convention --tags react backend --require-tags review typescript --show tags kind",
       "-k adr convention -t react backend -T review typescript -s tags kind",
+      "--kinds=adr convention --tags=react backend --require-tags=review typescript --show=tags kind",
+      "-kadr convention -treact backend -Treview typescript -stags kind",
       "--kinds adr,convention --tags react,backend --require-tags review,typescript --show tags,kind",
       "-k adr -k convention -t react -t backend -T review -T typescript -s tags -s kind",
     ];
@@ -357,6 +359,8 @@ integrationTest(
         "a.md [guide]\nb.mdx [guide]\nd.md [guide]\ne.md [guide]\n",
       ],
       [["--grep", "sample record"], ""],
+      [["--grep", "--tags=sample"], ""],
+      [["-g", "-kguide"], ""],
       [
         ["--grep", "samplerecord|recordsample"],
         "a.md [guide]\nb.mdx [guide]\nd.md [guide]\ne.md [guide]\nf.md [guide]\n",
