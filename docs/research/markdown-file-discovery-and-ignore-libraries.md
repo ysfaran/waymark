@@ -102,6 +102,73 @@ both documents and nested Waymark configurations in [issue #31](https://github.c
   Those ignore files therefore provide neither nested discovery nor early
   directory pruning.
 
+### How other projects choose case sensitivity
+
+Git [uses `core.ignoreCase`](https://github.com/git/git/blob/v2.51.0/environment.c#L354-L357)
+to [fold case when matching patterns](https://github.com/git/git/blob/v2.51.0/dir.c#L158-L179).
+It [defaults to false](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreignoreCase),
+but `git init` and `git clone` probe the filesystem and can set it to true.
+The following tools choose independently of that setting.
+
+- **ripgrep 15.1.0** matches ignore files case-sensitively by default, even on
+  Windows. [`--ignore-file-case-insensitive`](https://github.com/BurntSushi/ripgrep/blob/15.1.0/crates/core/flags/defs.rs#L3270-L3311)
+  enables case folding for the [`ignore` walker](https://github.com/BurntSushi/ripgrep/blob/15.1.0/crates/core/flags/hiargs.rs#L893-L905).
+- **Playwright 1.56.1** [creates `.gitignore` rules](https://github.com/microsoft/playwright/blob/v1.56.1/packages/playwright/src/runner/projectUtils.ts#L214-L229)
+  without `nocase`, keeping [Minimatch's case-sensitive default](https://github.com/isaacs/minimatch/blob/v3.1.2/minimatch.js#L642-L650).
+- **Prettier 3.6.2** [omits `ignoreCase`](https://github.com/prettier/prettier/blob/3.6.2/src/utils/ignore.js#L44-L52),
+  keeping the [case-insensitive default of `ignore`](https://github.com/kaelzhang/node-ignore/blob/7.0.5/index.js#L593-L602)
+  on every platform.
+- **`glob` 15.0.5** [defaults `nocase` to true on Windows and macOS](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L153-L163)
+  and false elsewhere. This applies to [caller-supplied ignore globs](https://github.com/isaacs/node-glob/blob/v15.0.5/src/ignore.ts#L47-L82).
+  It does not load `.gitignore` itself.
+- **TypeScript 5.9.3** [assumes case-insensitive paths on Windows and probes
+  the compiler filename with swapped case elsewhere](https://github.com/microsoft/TypeScript/blob/v5.9.3/src/compiler/sys.ts#L1722-L1733).
+  A similar check on the Waymark configuration would sample the project's
+  filesystem. Explicit Git settings can still differ from the probe.
+
+### Reading `core.ignoreCase` without spawning Git
+
+The [Git repository layout](https://git-scm.com/docs/gitrepository-layout)
+allows `.git` to be a file. A linked worktree points to a directory whose
+`commondir` identifies the shared configuration. [Git config](https://git-scm.com/docs/git-config)
+also supports global values, includes, conditional includes and
+`config.worktree` overrides when `extensions.worktreeConfig` is enabled.
+
+On Windows with Node 24.18.0 and Git 2.51.0, 14 temporary fixtures compared
+each reader with `git config --type=bool --get core.ignoreCase`. A second
+check used `git check-ignore --no-index` with `saved/` and `Saved/file.md`.
+Cases covered true, false, missing, global-only, local precedence, include,
+conditional include, `yes`, mixed-case sections and keys, duplicate values,
+a linked directory layout, and disabled and enabled worktree overrides.
+The harness normalized key casing and boolean strings. An absent key
+defaults to false. The linked Waymark checkout also served as a separate
+check of shared configuration discovery.
+
+| Reader                                                                                                                                                            | Observed behavior                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [gitconfiglocal 2.1.0](https://github.com/soldair/node-gitconfiglocal/blob/9dd2a8696ca616fb495e51b5152a62ec6ca2664c/index.js#L44-L52)                             | Finds a regular checkout's config. Failed to find the linked checkout's config.                                                     |
+| [parse-git-config 3.0.0](https://github.com/jonschlinkert/parse-git-config/blob/60d1e75fe796ba4149bfceeb63b983503b21003c/index.js#L105-L113)                      | Local mode missed the linked checkout. Enabling `include` handled the plain include only.                                           |
+| [isomorphic-git 1.45.14](https://github.com/isomorphic-git/isomorphic-git/blob/fbfae929f04924164ce336d024856561f1664d3d/src/managers/GitConfigManager.js#L17-L22) | `getConfig` returned no value for the linked checkout's shared key, global-only key or includes.                                    |
+| [git-repo-info 2.1.1](https://github.com/rwjblue/git-repo-info/blob/0ad56e550198a4e93fc53132dd3749a28ba6b0e7/index.js#L13-L53) + parse-git-config                 | Passing the shared config path worked in the linked checkout. Missed global-only, conditional include and worktree override values. |
+| [gitignore-filter 0.1.1](https://github.com/BlairCurrey/gitignore-filter/blob/v0.1.1/src/git.ts#L129-L141)                                                        | Its matcher uses the shared local setting. Missed global-only, both includes and the enabled worktree override.                     |
+| [@napi-rs/simple-git 1.2.0](https://github.com/Brooooooklyn/simple-git/blob/0cdb713269151a7af05718c745a718f0f2bd37f9/src/config.rs#L96-L106)                      | Native libgit2 binding. Matched all 14 cases after treating the missing key's `NotFound` error as false.                            |
+| [simple-git 4.3.0](https://github.com/steveukx/git-js)                                                                                                            | Matched all 14 cases. Runs the Git executable.                                                                                      |
+
+For December 9–15, 2026, npm reported
+[4.34 million downloads of gitconfiglocal](https://api.npmjs.org/downloads/point/2026-12-09:2026-12-15/gitconfiglocal),
+[1.06 million of parse-git-config](https://api.npmjs.org/downloads/point/2026-12-09:2026-12-15/parse-git-config)
+and [572,702 of @napi-rs/simple-git](https://api.npmjs.org/downloads/point/2026-12-09:2026-12-15/@napi-rs/simple-git).
+These counts cover all uses of each package.
+
+On the linked Windows checkout, the median time inside a fresh Node process
+was **15.1 ms** for the native binding, **17.2 ms** for the two JavaScript
+packages and **34.6 ms** for a direct Git subprocess. Each measurement
+included loading unbundled modules and reading the setting, with three
+warm-ups and 15 measured runs per option in rotating order. These figures
+exclude Node startup and the document scan. The native Windows x64 binary
+alone was 3,698,688 bytes. Shipping it would require platform-specific
+packaging alongside Waymark's bundled JavaScript.
+
 ### Globby 16.2.2 separates ignore discovery from file traversal
 
 Globby [collects ignore files](https://github.com/sindresorhus/globby/blob/v16.2.2/ignore.js#L912-L936)
@@ -157,7 +224,7 @@ entries. This can leave inaccessible paths out of the results.
   Set `excludeSymlinks: true` to omit links. The caller supplies nested
   rules and case handling to prune `Saved/Logs`.
 - **`glob` 15.0.5**, used by [rimraf](https://github.com/isaacs/rimraf/blob/v6.1.5/src/index.ts#L1-L47),
-  [defaults to case-insensitive matching on Windows](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L153-L163).
+  [defaults to case-insensitive matching on Windows and macOS](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L153-L163).
   Its [built-in pruning](https://github.com/isaacs/node-glob/blob/v15.0.5/src/ignore.ts#L141-L154)
   requires a final `**`, so `Saved/*` alone still lists `Saved/Logs`. The
   caller must supply nested rules through [`ignored` and `childrenIgnored`](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L89-L117).
@@ -290,5 +357,6 @@ overriding an exclusion in the other. Append built-in exclusions last.
 In either source, `docs/*` excludes direct children, including directories.
 A later `!docs/*/` keeps those directories open for discovery.
 
-Case folding follows the Windows and macOS defaults. The scanner does
-not read an explicit Git `core.ignoreCase` override.
+[ADR 0008](../adr/0008-use-platform-defaults-for-ignore-patterns.md) records
+why Waymark uses platform defaults for case sensitivity and when to
+revisit that decision.
