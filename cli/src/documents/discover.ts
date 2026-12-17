@@ -7,6 +7,7 @@ import {
   createGitIgnore,
   createIgnoreMatcher,
   findGitRoot,
+  gitMatchText,
 } from "./git-ignore.js";
 
 function isCandidate(path: string): boolean {
@@ -34,7 +35,7 @@ export async function discoverPaths({
 
   // Built-ins come last so a configured negation cannot override them.
   const waymarkIgnored = createIgnoreMatcher()
-    .add(ignorePatterns)
+    .add(ignorePatterns.map(gitMatchText))
     .add([
       ".git/",
       "**/.agents/skills/",
@@ -48,7 +49,7 @@ export async function discoverPaths({
     const name = projectPath(path);
     // Waymark rules only apply below the configuration root.
     if (!name || name === ".." || name.startsWith("../")) return false;
-    return waymarkIgnored.ignores(directory ? name + "/" : name);
+    return waymarkIgnored.ignores(gitMatchText(directory ? name + "/" : name));
   }
 
   // Check each ancestor without listing siblings or entering an excluded scope.

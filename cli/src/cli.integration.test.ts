@@ -31,12 +31,15 @@ integrationTest(
     });
     expect(status.status).toBe(0);
     expect(status.stdout).toContain("Waymark Documents: 1\n");
+    expect(status.stderr).toBe("");
+
     const inventory = runWaymark({
       arguments: ["ls", "-R"],
       workingDirectoryPath: root,
     });
     expect(inventory.status).toBe(0);
     expect(inventory.stdout).toBe("guide.md\n");
+    expect(inventory.stderr).toBe("");
   },
 );
 

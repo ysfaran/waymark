@@ -132,6 +132,8 @@ from Waymark, add `ignore` to `waymark.yml` or `waymark.yaml`. Each entry uses
 [Git ignore syntax](https://git-scm.com/docs/gitignore#_pattern_format)
 relative to the directory containing the configuration. Use `/` as the path
 separator on every platform. Matching ignores case on Windows and macOS.
+As in Git, each `?` matches one UTF-8 byte. For example, `a??.md` matches
+`aé.md` because `é` takes two bytes. Use the literal name for an exact match.
 
 ```yaml
 ignore:

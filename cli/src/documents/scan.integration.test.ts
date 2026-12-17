@@ -3,45 +3,61 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { join, relative, sep } from "node:path";
 
-import { afterAll, expect, vi } from "vitest";
+import { expect, vi } from "vitest";
 
 import { integrationTest } from "../cli-test-fixture.js";
 import { loadConfiguration } from "../configuration/index.js";
-import { scanDocuments } from "./scan.js";
+import { scanDocuments, type DocumentScanResult } from "./scan.js";
 
-// The walker imports named fs functions. Keep the spies visible to ESM callers.
-const readdir = vi.spyOn(fs, "readdir");
-const readdirSync = vi.spyOn(fs, "readdirSync");
-syncBuiltinESMExports();
-afterAll(() => {
-  vi.restoreAllMocks();
-  syncBuiltinESMExports();
+type Scan = (
+  rootPath: string,
+  directory?: string,
+  recursive?: boolean,
+) => Promise<{ result: DocumentScanResult; reads: string[] }>;
+
+const scanTest = integrationTest.extend<{ scan: Scan }>({
+  scan: async ({ onTestFinished }, use) => {
+    // The walker imports named fs functions. Keep the spies visible to ESM callers.
+    const readdir = vi.spyOn(fs, "readdir");
+    onTestFinished(() => {
+      readdir.mockRestore();
+      syncBuiltinESMExports();
+    });
+    const readdirSync = vi.spyOn(fs, "readdirSync");
+    onTestFinished(() => {
+      readdirSync.mockRestore();
+      syncBuiltinESMExports();
+    });
+    syncBuiltinESMExports();
+
+    await use(async (rootPath, directory, recursive = true) => {
+      const loaded = await loadConfiguration(rootPath);
+      if (loaded.kind === "invalid")
+        throw new Error("Invalid test configuration");
+      readdir.mockClear();
+      readdirSync.mockClear();
+      const result = await scanDocuments({
+        ...loaded,
+        scope: directory
+          ? { directoryPath: join(rootPath, directory), recursive }
+          : undefined,
+      });
+      const reads = [...readdir.mock.calls, ...readdirSync.mock.calls].map(
+        ([path]) =>
+          relative(loaded.rootPath, String(path)).split(sep).join("/"),
+      );
+      return { result, reads: reads.sort() };
+    });
+  },
 });
-
-async function scan(rootPath: string, directory?: string, recursive = true) {
-  const loaded = await loadConfiguration(rootPath);
-  if (loaded.kind === "invalid") throw new Error("Invalid test configuration");
-  readdir.mockClear();
-  readdirSync.mockClear();
-  const result = await scanDocuments({
-    ...loaded,
-    scope: directory
-      ? { directoryPath: join(rootPath, directory), recursive }
-      : undefined,
-  });
-  const reads = [...readdir.mock.calls, ...readdirSync.mock.calls].map(
-    ([path]) => relative(loaded.rootPath, String(path)).split(sep).join("/"),
-  );
-  return { result, reads: reads.sort() };
-}
 
 const configuration = "kinds: {guide: Guides}\ntags: {}\n";
 const document = "---\nkind: guide\ndescription: A guide\n---\n";
 
 for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {
-  integrationTest(
+  scanTest(
     `does not enter ignored children when Git excludes ${pattern}`,
-    async ({ temporaryRepositoryPath: rootPath }) => {
+    async ({ temporaryRepositoryPath: rootPath, scan }) => {
       await mkdir(join(rootPath, "Saved/Logs/Deep"), { recursive: true });
       await writeFile(join(rootPath, "waymark.yml"), configuration);
       await writeFile(join(rootPath, ".gitignore"), pattern + "\n");
@@ -60,9 +76,9 @@ for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {
   );
 }
 
-integrationTest(
+scanTest(
   "visits a re-included directory once and applies nested ignore rules before descending",
-  async ({ temporaryRepositoryPath: rootPath }) => {
+  async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "Saved/Logs/Deep"), { recursive: true });
     await mkdir(join(rootPath, "Saved/Logs/Hidden"));
     await mkdir(join(rootPath, "Saved/Other"));
@@ -89,9 +105,9 @@ integrationTest(
   },
 );
 
-integrationTest(
+scanTest(
   "scoped scans inherit Git rules above the configuration and honor nested negations",
-  async ({ temporaryRepositoryPath }) => {
+  async ({ temporaryRepositoryPath, scan }) => {
     const rootPath = join(temporaryRepositoryPath, "project");
     await mkdir(join(temporaryRepositoryPath, ".git"));
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
@@ -119,9 +135,9 @@ integrationTest(
   },
 );
 
-integrationTest(
+scanTest(
   "Waymark rules prune matching directories unless a later rule restores them",
-  async ({ temporaryRepositoryPath: rootPath }) => {
+  async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Saved/Other"));
     await writeFile(
@@ -152,9 +168,9 @@ integrationTest(
   },
 );
 
-integrationTest(
+scanTest(
   "a non-recursive inventory treats glob characters in the directory name literally",
-  async ({ temporaryRepositoryPath: rootPath }) => {
+  async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "docs/[abc]/deep"), { recursive: true });
     await mkdir(join(rootPath, "docs/a"));
     await writeFile(join(rootPath, "waymark.yml"), configuration);
@@ -168,9 +184,9 @@ integrationTest(
   },
 );
 
-integrationTest.runIf(process.platform === "win32")(
+scanTest.runIf(process.platform === "win32")(
   "Git and Waymark rules match directory names case-insensitively on Windows",
-  async ({ temporaryRepositoryPath: rootPath }) => {
+  async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Build"));
     await writeFile(

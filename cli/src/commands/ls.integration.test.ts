@@ -5,6 +5,54 @@ import { expect } from "vitest";
 
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
+integrationTest.skipIf(process.platform === "win32")(
+  "ls preserves literal backslashes in a POSIX directory name",
+  async ({ temporaryRepositoryPath: root }) => {
+    const directory = "docs\\manual";
+    await mkdir(join(root, directory, "nested"), { recursive: true });
+    await mkdir(join(root, "docs/manual"), { recursive: true });
+    await writeFile(join(root, "waymark.yml"), "kinds: {}\ntags: {}\n");
+    await writeFile(join(root, directory, "guide.md"), "# Guide\n");
+    await writeFile(join(root, directory, "nested/note.md"), "# Note\n");
+    await writeFile(join(root, "docs/manual/other.md"), "# Other\n");
+
+    const result = runWaymark({
+      arguments: ["ls", "-R", "-u", directory],
+      workingDirectoryPath: root,
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(
+      "docs\\manual/guide.md\ndocs\\manual/nested/note.md\n",
+    );
+    expect(result.stderr).toBe("");
+  },
+);
+
+integrationTest(
+  "ls matches question marks against UTF-8 bytes in Git and Waymark rules",
+  async ({ temporaryRepositoryPath: root }) => {
+    await mkdir(join(root, "docs"));
+    await writeFile(
+      join(root, "waymark.yml"),
+      "kinds: {}\ntags: {}\nignore: ['b??.md']\n",
+    );
+    await writeFile(join(root, "docs/.gitignore"), "a?.md\n");
+    for (const name of ["ab.md", "aé.md", "bb.md", "bé.md"]) {
+      await writeFile(join(root, "docs", name), "# Guide\n");
+    }
+
+    const result = runWaymark({
+      arguments: ["ls", "-R", "-u"],
+      workingDirectoryPath: root,
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("docs/aé.md\ndocs/bb.md\n");
+    expect(result.stderr).toBe("");
+  },
+);
+
 integrationTest(
   "ls lists direct Waymark Documents in the current or explicit directory",
   async ({ temporaryRepositoryPath: repositoryPath }) => {

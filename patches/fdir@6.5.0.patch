@@ -1,0 +1,20 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 4868ffba35d991e03831204695d11e703a78c2d3..7c333d9cb609a04c35448335d82b1eb61ee0dd70 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -32,3 +32,4 @@ function cleanPath(path$1) {
+ }
+-const SLASHES_REGEX = /[\\/]/g;
++// POSIX permits literal backslashes in directory names.
++const SLASHES_REGEX = path.sep === "/" ? /\//g : /[\\/]/g;
+ function convertSlashes(path$1, separator) {
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 5c37e092b507dccc97d1b5a815cecceb94445698..58534fd5572fed90ffed2bd8d26b7c786ad74bc4 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -14,3 +14,4 @@ function cleanPath(path) {
+ }
+-const SLASHES_REGEX = /[\\/]/g;
++// POSIX permits literal backslashes in directory names.
++const SLASHES_REGEX = sep === "/" ? /\//g : /[\\/]/g;
+ function convertSlashes(path, separator) {
