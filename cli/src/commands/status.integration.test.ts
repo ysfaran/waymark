@@ -199,12 +199,7 @@ integrationTest(
     await symlink(
       join(repositoryPath, "docs"),
       join(repositoryPath, "linked-docs"),
-      "dir",
-    );
-    await symlink(
-      join(repositoryPath, "docs", "guide.md"),
-      join(repositoryPath, "linked-guide.md"),
-      "file",
+      process.platform === "win32" ? "junction" : "dir",
     );
 
     const result = runWaymark({

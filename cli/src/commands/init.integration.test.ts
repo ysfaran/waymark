@@ -51,7 +51,7 @@ integrationTest(
     expect(repositoryEntries.sort()).toEqual([
       "README.md",
       "docs",
-      "docs/guide.mdx",
+      join("docs", "guide.mdx"),
       "waymark.yml",
     ]);
   },

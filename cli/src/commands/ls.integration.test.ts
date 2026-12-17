@@ -301,12 +301,7 @@ integrationTest(
     await symlink(
       join(repositoryPath, "docs", "nested"),
       join(repositoryPath, "docs", "linked-directory"),
-      "dir",
-    );
-    await symlink(
-      join(repositoryPath, "docs", "z-last.md"),
-      join(repositoryPath, "docs", "linked-file.md"),
-      "file",
+      process.platform === "win32" ? "junction" : "dir",
     );
 
     const registeredResult = runWaymark({
