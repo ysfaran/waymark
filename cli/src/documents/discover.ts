@@ -42,15 +42,13 @@ export async function discoverPaths({
     relative(rootPath, path).split(sep).join("/");
 
   // Built-ins come last so a configured negation cannot override them.
-  const waymarkIgnored = createIgnoreMatcher()
-    .add(ignorePatterns.map(gitMatchText))
-    .add([
-      ".git/",
-      "**/.agents/skills/",
-      "**/.claude/skills/",
-      "CLAUDE.md",
-      "AGENTS.md",
-    ]);
+  const waymarkIgnored = createIgnoreMatcher(ignorePatterns).add([
+    ".git/",
+    "**/.agents/skills/",
+    "**/.claude/skills/",
+    "CLAUDE.md",
+    "AGENTS.md",
+  ]);
 
   function excluded(path: string, directory: boolean) {
     if (gitIgnored(path, directory)) return true;

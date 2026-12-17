@@ -23,10 +23,25 @@ export async function findGitRoot(rootPath: string): Promise<string> {
   }
 }
 
-export function createIgnoreMatcher(): Ignore {
+export function createIgnoreMatcher(patterns: string[] = []): Ignore {
   return ignore({
     ignorecase: process.platform === "win32" || process.platform === "darwin",
-  });
+  }).add(patterns.flatMap(expandPrefixedGlobstar).map(gitMatchText));
+}
+
+// Git removes the literal prefix before matching. The ignore library only
+// recognizes ** as a whole segment, so a**/b needs both /ab and /a*/**/b.
+function expandPrefixedGlobstar(line: string): string[] {
+  if (line.startsWith("#")) return [line];
+  const negation = line.startsWith("!") ? "!" : "";
+  const pattern = line.slice(negation.length);
+  const match = /^([^*?\\[]+)(?:\*{2,}\/)+(.+)$/.exec(pattern);
+  if (!match) return [line];
+
+  const [, prefix, suffix] = match;
+  if (prefix.endsWith("/") || !suffix.trimEnd()) return [line];
+  const anchor = negation + (prefix.startsWith("/") ? prefix : "/" + prefix);
+  return [anchor + suffix, anchor + "*/**/" + suffix];
 }
 
 // Git matches one byte per '?'. Give each non-ASCII UTF-8 byte a private-use
@@ -54,13 +69,16 @@ function addDirectoryIgnoreRules({
   directory: string;
   source: string;
 }): Ignore {
-  const patterns = source.replace(/^\uFEFF/, "");
-  if (!directory) return parent.add(gitMatchText(patterns));
+  const patterns = source
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .flatMap(expandPrefixedGlobstar);
+  if (!directory) return parent.add(patterns.map(gitMatchText));
 
   const prefix = "/" + directory.replace(/[\\*?[\]]/g, "\\$&") + "/";
   const rules = createIgnoreMatcher().add(parent);
 
-  for (const line of patterns.split(/\r?\n/)) {
+  for (const line of patterns) {
     if (!line || line.startsWith("#")) continue;
 
     const negated = line.startsWith("!");
@@ -73,7 +91,7 @@ function addDirectoryIgnoreRules({
     const anchored = trimmed.slice(0, -1).includes("/");
     const local = anchored ? pattern.replace(/^\//, "") : "**/" + pattern;
 
-    rules.add(gitMatchText((negated ? "!" : "") + prefix + local));
+    rules.add([gitMatchText((negated ? "!" : "") + prefix + local)]);
   }
 
   return rules;

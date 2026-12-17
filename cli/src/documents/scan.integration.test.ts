@@ -136,6 +136,46 @@ scanTest(
 );
 
 scanTest(
+  "a globstar after a literal prefix matches zero or more directories without losing its anchor",
+  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+    await mkdir(join(rootPath, "docs/alpha/deep"), { recursive: true });
+    await writeFile(
+      join(rootPath, "waymark.yml"),
+      configuration + 'ignore: ["docs/a**/draft.md"]\n',
+    );
+    await writeFile(join(rootPath, ".gitignore"), "docs/a**/private/\n");
+    await mkdir(join(rootPath, "docs/alpha/deep/private"));
+    await writeFile(
+      join(rootPath, "docs/.gitignore"),
+      "a**/waymark.yml\na**/hidden.md\nkeep.md\n!a**/keep.md\na*/single.md\n",
+    );
+    for (const path of [
+      "docs/alpha/deep/waymark.yml",
+      "docs/alpha/deep/draft.md",
+      "docs/alpha/deep/hidden.md",
+      "docs/ahidden.md",
+      "docs/alpha/deep/keep.md",
+      "docs/alpha/deep/ahidden.md",
+      "docs/alpha/deep/single.md",
+    ]) {
+      await writeFile(join(rootPath, path), document);
+    }
+
+    expect(await scan(rootPath)).toMatchObject({
+      reads: ["", "docs", "docs/alpha", "docs/alpha/deep"],
+      result: {
+        kind: "valid",
+        documents: [
+          { path: "docs/alpha/deep/ahidden.md" },
+          { path: "docs/alpha/deep/keep.md" },
+          { path: "docs/alpha/deep/single.md" },
+        ],
+      },
+    });
+  },
+);
+
+scanTest(
   "Waymark rules prune matching directories unless a later rule restores them",
   async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
@@ -184,8 +224,8 @@ scanTest(
   },
 );
 
-scanTest.runIf(process.platform === "win32")(
-  "Git and Waymark rules match directory names case-insensitively on Windows",
+scanTest(
+  "Git and Waymark rules use the platform default for case sensitivity",
   async ({ temporaryRepositoryPath: rootPath, scan }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Build"));
@@ -194,11 +234,18 @@ scanTest.runIf(process.platform === "win32")(
       configuration + "ignore: [build/]\n",
     );
     await writeFile(join(rootPath, ".gitignore"), "saved/*\n");
-    await writeFile(join(rootPath, "Build/waymark.yml"), "");
-    await writeFile(join(rootPath, "Saved/Logs/waymark.yml"), "");
+    await writeFile(join(rootPath, "Build/guide.md"), document);
+    await writeFile(join(rootPath, "Saved/Logs/guide.md"), document);
+    const ignoreCase =
+      process.platform === "win32" || process.platform === "darwin";
     expect(await scan(rootPath)).toMatchObject({
-      reads: ["", "Saved"],
-      result: { kind: "valid", documents: [] },
+      reads: ignoreCase ? ["", "Saved"] : ["", "Build", "Saved", "Saved/Logs"],
+      result: {
+        kind: "valid",
+        documents: ignoreCase
+          ? []
+          : [{ path: "Build/guide.md" }, { path: "Saved/Logs/guide.md" }],
+      },
     });
   },
 );
