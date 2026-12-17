@@ -6,9 +6,20 @@ import ignore, { type Ignore } from "ignore";
 import { pathExists } from "../filesystem.js";
 
 export async function findGitRoot(rootPath: string): Promise<string> {
-  for (let dir = rootPath; ; dir = dirname(dir)) {
-    if (await pathExists(join(dir, ".git"))) return dir;
-    if (dir === dirname(dir)) return rootPath;
+  let directory = rootPath;
+
+  while (true) {
+    if (await pathExists(join(directory, ".git"))) {
+      return directory;
+    }
+
+    const parentDirectory = dirname(directory);
+
+    if (parentDirectory === directory) {
+      return rootPath;
+    }
+
+    directory = parentDirectory;
   }
 }
 
