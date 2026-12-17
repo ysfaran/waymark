@@ -1,14 +1,13 @@
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 
-import { convertPathToPattern, globby } from "globby";
-
 import {
   allowedConfigFileNames,
   type Configuration,
 } from "../configuration/index.js";
 import { isErrorWithCode } from "../filesystem.js";
 import { classifyDocument } from "./classify.js";
+import { discoverPaths } from "./discover.js";
 import { createUsageCounts, incrementUsageCount } from "./usage-counts.js";
 
 export type WaymarkDocument = {
@@ -56,22 +55,10 @@ export async function scanDocuments({
 }): Promise<DocumentScanResult> {
   const { rootPath: scanRootPath, scope: resolvedScope } =
     await resolveDocumentScanScope({ rootPath, scope });
-  const discoveredPaths = await globby(createCandidatePatterns(resolvedScope), {
-    cwd: scanRootPath,
-    gitignore: true,
-    ignore: [
-      "**/.git",
-      "**/.git/**",
-      "**/.agents/skills/**",
-      "**/.claude/skills/**",
-      "**/CLAUDE.md",
-      "**/AGENTS.md",
-      ...configuration.ignorePatterns,
-    ],
-    dot: true,
-    followSymbolicLinks: false,
-    braceExpansion: false,
-    extglob: false,
+  const discoveredPaths = await discoverPaths({
+    rootPath: scanRootPath,
+    scope: resolvedScope,
+    ignorePatterns: configuration.ignorePatterns,
   });
   const documents: WaymarkDocument[] = [];
   const scopeUsageCounts = createUsageCounts(configuration.scopes);
@@ -190,39 +177,6 @@ async function resolveDocumentScanScope({
       recursive: scope.recursive,
     },
   };
-}
-
-function createCandidatePatterns(
-  scope:
-    | {
-        relativeDirectoryPath: string;
-        recursive: boolean;
-      }
-    | undefined,
-): string[] {
-  if (!scope) {
-    return [
-      "**/*.md",
-      "**/*.mdx",
-      ...allowedConfigFileNames.map((fileName) => `**/${fileName}`),
-    ];
-  }
-
-  const directoryPattern =
-    scope.relativeDirectoryPath === ""
-      ? ""
-      : convertPathToPattern(scope.relativeDirectoryPath);
-  const directoryPrefix = directoryPattern === "" ? "" : `${directoryPattern}/`;
-  const candidatePrefix = scope.recursive
-    ? `${directoryPrefix}**/`
-    : directoryPrefix;
-  return [
-    `${candidatePrefix}*.md`,
-    `${candidatePrefix}*.mdx`,
-    ...allowedConfigFileNames.map(
-      (fileName) => `${candidatePrefix}${fileName}`,
-    ),
-  ];
 }
 
 function compareDiagnostics(
