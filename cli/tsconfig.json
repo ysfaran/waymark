@@ -1,8 +1,7 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "declaration": true,
-    "outDir": "dist",
+    "noEmit": true,
     "resolveJsonModule": true,
     "rootDir": "src",
     "types": ["node"]

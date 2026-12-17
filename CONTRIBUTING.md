@@ -29,8 +29,8 @@ Run the CLI directly from TypeScript during development:
 pnpm --filter waymark-docs dev -- --help
 ```
 
-The root `README.md` is also the npm package README. The package lifecycle
-copies it into `cli` while creating the npm tarball.
+`pnpm build` creates the npm package in `cli/dist`. Try it with
+`node cli/dist/cli.js --help`.
 
 ## Checks
 
@@ -41,6 +41,9 @@ pnpm check
 ```
 
 Use `pnpm format` to format the repository.
+
+To test an existing CLI archive, set `WAYMARK_TARBALL` to its
+absolute path and run `pnpm --filter waymark-docs test:integration`.
 
 ## Commit messages
 

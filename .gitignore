@@ -5,7 +5,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
-cli/README.md
 
 # pnpm skills:install generated files
 CLAUDE.md
