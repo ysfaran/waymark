@@ -5,6 +5,53 @@ import { expect } from "vitest";
 
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
+integrationTest.skipIf(process.platform === "win32")(
+  "ls rejects a literal backslash in a POSIX scan path before reading the wrong directory",
+  async ({ temporaryRepositoryPath: root }) => {
+    const directory = "docs\\manual";
+    await mkdir(join(root, directory));
+    await mkdir(join(root, "docs/manual"), { recursive: true });
+    await writeFile(join(root, "waymark.yml"), "kinds: {}\ntags: {}\n");
+    await writeFile(join(root, "docs/manual/other.md"), "# Other\n");
+
+    const result = runWaymark({
+      arguments: ["ls", "-R", "-u", directory],
+      workingDirectoryPath: root,
+    });
+
+    const target = await realpath(join(root, directory));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      `error: Cannot scan a POSIX path containing a backslash: ${target}\n`,
+    );
+  },
+);
+
+integrationTest(
+  "ls matches question marks against UTF-8 bytes in Git and Waymark rules",
+  async ({ temporaryRepositoryPath: root }) => {
+    await mkdir(join(root, "docs"));
+    await writeFile(
+      join(root, "waymark.yml"),
+      "kinds: {}\ntags: {}\nignore: ['b??.md']\n",
+    );
+    await writeFile(join(root, "docs/.gitignore"), "a?.md\n");
+    for (const name of ["ab.md", "aé.md", "bb.md", "bé.md"]) {
+      await writeFile(join(root, "docs", name), "# Guide\n");
+    }
+
+    const result = runWaymark({
+      arguments: ["ls", "-R", "-u"],
+      workingDirectoryPath: root,
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("docs/aé.md\ndocs/bb.md\n");
+    expect(result.stderr).toBe("");
+  },
+);
+
 integrationTest(
   "ls lists direct Waymark Documents in the current or explicit directory",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
@@ -301,12 +348,7 @@ integrationTest(
     await symlink(
       join(repositoryPath, "docs", "nested"),
       join(repositoryPath, "docs", "linked-directory"),
-      "dir",
-    );
-    await symlink(
-      join(repositoryPath, "docs", "z-last.md"),
-      join(repositoryPath, "docs", "linked-file.md"),
-      "file",
+      process.platform === "win32" ? "junction" : "dir",
     );
 
     const registeredResult = runWaymark({
