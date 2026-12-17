@@ -2,6 +2,10 @@
 
 [![npm version](https://img.shields.io/npm/v/waymark-docs.svg)](https://www.npmjs.com/package/waymark-docs)
 
+> **Beta (0.x)** — Breaking changes can ship in minor releases alongside new
+> features. Check the [changelog](https://github.com/ysfaran/waymark/blob/main/CHANGELOG.md)
+> before upgrading. We'll release 1.0 once Waymark has proven stable in real projects.
+
 Waymark is a small, offline-first CLI that helps coding agents find the right
 repository docs for each task. Add structured frontmatter to existing Markdown
 or MDX files and agents can discover only relevant paths before opening a
@@ -165,26 +169,32 @@ kind and tag counts to documents matching any selected scope and omits values
 unused by that selection.
 
 ```text
-Usage: waymark show [options] [category]
+Usage: waymark show [category] [options]
 
 List declared scopes, kinds, and tags
 
 Arguments:
-  category                 list only scopes, kinds, or tags
-                           (choices: "scopes", "kinds", "tags")
+  category             list only scopes, kinds, or tags (choices: "scopes",
+                       "kinds", "tags")
 
 Options:
-  --scopes <identifiers>   select documents matching any scope (comma-separated,
-                           repeatable)
-  -h, --help               display help for command
+  --scopes <scope...>  select documents matching any scope
+  -h, --help           display help for command
+
+Separate scopes with spaces or commas, or repeat --scopes.
+Put the category before --scopes. Each value after --scopes names a scope.
+  waymark show tags --scopes backend frontend
 ```
 
 ```sh
 npx waymark show
 npx waymark show scopes
-npx waymark show kinds --scopes backend,search-service
-npx waymark show tags --scopes backend
+npx waymark show kinds --scopes backend search-service
+npx waymark show tags --scopes backend frontend
 ```
+
+To list tags for `backend`, use `waymark show tags --scopes backend`.
+`waymark show --scopes backend tags` now selects two scopes, `backend` and `tags`.
 
 ### `waymark find`
 
@@ -197,42 +207,49 @@ Usage: waymark find [options]
 Discover Waymark Documents
 
 Options:
-  --scopes <identifiers>            match any scope (comma-separated,
-                                    repeatable)
-  -k, --kinds <identifiers>         match any kind (comma-separated, repeatable)
-  -t, --tags <identifiers>          match any tag (comma-separated, repeatable)
-  -T, --require-tags <identifiers>  require every tag (comma-separated,
-                                    repeatable)
-  -f, --filter <expression>         match a boolean filter expression
-  -g, --grep <pattern>              include bodies matching a regular expression
-                                    (case-insensitive by default)
-  -G, --grep-invert <pattern>       exclude bodies matching a regular expression
-                                    (case-insensitive by default)
-  -s, --show <fields>               show only selected metadata fields
-                                    (comma-separated; defaults to all)
-  --json                            return a flat JSON array
-  --tree                            output documents as directory tree
-  -h, --help                        display help for command
+  --scopes <scope...>          match any scope
+  -k, --kinds <kind...>        match any kind
+  -t, --tags <tag...>          match any tag
+  -T, --require-tags <tag...>  require every tag
+  -f, --filter <expression>    match a boolean filter expression
+  -g, --grep <pattern>         include bodies matching a regular expression
+                               (case-insensitive by default)
+  -G, --grep-invert <pattern>  exclude bodies matching a regular expression
+                               (case-insensitive by default)
+  -s, --show <field...>        show selected metadata fields (defaults to all)
+  --json                       return a flat JSON array
+  --tree                       output documents as directory tree
+  -h, --help                   display help for command
+
+Separate list values with spaces or commas, or repeat the option.
+  waymark find --kinds guide reference --tags gameplay abilities --show kind tags
 ```
 
-Simple filter values use OR within an option. Different options combine with
-AND. A scope filter excludes documents that declare no scope:
+`--scopes`, `--kinds` and `--tags` each match any listed value. `--require-tags`
+requires every listed tag. Different options combine with AND. A scope filter
+excludes documents that declare no scope.
 
 ```sh
 # Scope is backend OR search-service, kind is adr OR convention, and at least
 # one tag is typescript OR architecture
-npx waymark find --scopes backend,search-service --kinds adr,convention --tags typescript,architecture
+npx waymark find --scopes backend search-service --kinds adr convention --tags typescript architecture
 
 # Kind is adr, and both architecture AND typescript tags are required
-npx waymark find --kinds adr --require-tags architecture,typescript
+npx waymark find --kinds adr --require-tags architecture typescript
 ```
 
-The four simple metadata filters are repeatable. Repeating an option is
-equivalent to passing a comma-separated list:
+The four simple filters and `--show` accept space-separated values, commas and
+repeated options. These commands are equivalent.
 
 ```sh
+npx waymark find --kinds adr convention
+npx waymark find --kinds adr,convention
 npx waymark find --kinds adr --kinds convention
 ```
+
+Use `--tags game design` for two tags. Quoting `"game design"` passes one
+invalid identifier. For `--grep`, `--grep-invert` and `--filter`, quote any
+pattern or expression containing spaces so it stays a single argument.
 
 Use `-g`/`--grep` to include documents whose bodies match a regular expression
 and `-G`/`--grep-invert` to exclude matches. Both work with metadata filters.
@@ -258,19 +275,19 @@ By default, line, JSON and tree output include scopes, kind, tags and
 description in that order. Use `--show` to select a non-empty subset:
 
 ```sh
-npx waymark find --kinds convention --show kind,description
+npx waymark find --kinds convention --show kind description
 ```
 
 Return structured output for scripts and agents:
 
 ```sh
-npx waymark find --tags typescript --show kind,description --json
+npx waymark find --tags typescript --show kind description --json
 ```
 
 Or visualize matching documents by directory:
 
 ```sh
-npx waymark find --kinds adr,convention --show kind --tree
+npx waymark find --kinds adr convention --show kind --tree
 ```
 
 `--json` and `--tree` are mutually exclusive. A search with no matches succeeds

@@ -142,7 +142,85 @@ offers `ignoreCase`, independent rule sources, and a switch to skip symlinks.
 It performs synchronous filesystem reads and tolerates missing or inaccessible
 entries. This can leave inaccessible paths out of the results.
 
-### Windows benchmark for issue #31
+### Standalone JavaScript walkers
+
+- **`ignore-walk` 9.0.1**, used by [npm-packlist](https://github.com/npm/npm-packlist/blob/v11.3.2/lib/index.js#L1-L86),
+  [checks parent rules before local rules](https://github.com/npm/ignore-walk/blob/v9.0.1/lib/index.js#L212-L265)
+  with `ignoreFiles: ['.gitignore']`. Plain `Saved/*` prunes `Saved/Logs`.
+  But `Saved/` followed by `!Saved/Keep.md` permits descent through the
+  excluded parent via a partial negation match, contrary to Git. It
+  [folds case on every platform](https://github.com/npm/ignore-walk/blob/v9.0.1/lib/index.js#L97-L116)
+  and [returns symlinks as files](https://github.com/npm/ignore-walk/blob/v9.0.1/lib/index.js#L158-L195)
+  even with `follow: false`.
+- **`fdir` 6.5.0**, used by [tinyglobby](https://github.com/SuperchupuDev/tinyglobby/blob/0.2.17/src/crawler.ts#L45-L77),
+  [calls `exclude` before descent](https://github.com/thecodrr/fdir/blob/v6.5.0/src/api/walker.ts#L108-L125).
+  Set `excludeSymlinks: true` to omit links. The caller supplies nested
+  rules and case handling to prune `Saved/Logs`.
+- **`glob` 15.0.5**, used by [rimraf](https://github.com/isaacs/rimraf/blob/v6.1.5/src/index.ts#L1-L47),
+  [defaults to case-insensitive matching on Windows](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L153-L163).
+  Its [built-in pruning](https://github.com/isaacs/node-glob/blob/v15.0.5/src/ignore.ts#L141-L154)
+  requires a final `**`, so `Saved/*` alone still lists `Saved/Logs`. The
+  caller must supply nested rules through [`ignored` and `childrenIgnored`](https://github.com/isaacs/node-glob/blob/v15.0.5/src/glob.ts#L89-L117).
+  A leading `**` skips symlink traversal by default. A later `**` can follow one link.
+- **`gitignore-filter` 0.1.1** can [filter directory entries for `fdir`](https://github.com/BlairCurrey/gitignore-filter/blob/v0.1.1/src/index.ts#L268-L327)
+  after loading rules from root to leaf, pruning `Saved/Logs` before descent.
+  It [honors `core.ignoreCase`](https://github.com/BlairCurrey/gitignore-filter/blob/v0.1.1/src/index.ts#L164-L211)
+  but can inherit rules above the Waymark root and reads symlinked ignore
+  files. npm recorded [26 downloads](https://api.npmjs.org/downloads/point/2026-12-09:2026-12-15/gitignore-filter)
+  during December 9–15, 2026.
+
+### Standalone alternatives checked against Git
+
+On Windows with Node 24.18.0, 24 small directory trees exercised nested
+negations, excluded parents, anchored rules, case folding, hidden files,
+literal braces and brackets, and unrelated ignore sources. The reference
+was [`git ls-files --others --exclude-per-directory=.gitignore`](https://git-scm.com/docs/git-ls-files)
+with explicit `core.ignoreCase`. This isolates repository `.gitignore` rules.
+For the two tests outside a repository, Git supplied the reference paths
+before the temporary repository metadata was moved aside.
+
+These are local path comparisons for Markdown, MDX and Waymark configuration
+files. They do not measure speed or cover every Waymark option. JavaScript
+directory reads were traced separately. The trace confirmed all five
+JavaScript variants skipped `Saved/Logs` under `Saved/*`. The unmodified
+`ignore-walk` also listed `.git`, which was filtered from the comparison.
+
+| Implementation                                                                             | Matches | Observations                                                                                               |
+| ------------------------------------------------------------------------------------------ | ------: | ---------------------------------------------------------------------------------------------------------- |
+| `fdir` + `ignore` 7.0.18                                                                   |   24/24 | Waymark must load, cache and rebase nested rules.                                                          |
+| `fdir` + `gitignore-filter` 0.1.1                                                          |   24/24 | Used `gitignore: false`, `ignoreFiles: ['.gitignore']`, `globalGitignore: false` and explicit casing.      |
+| `@secretlint/walker` 14.1.0                                                                |   24/24 | Current PR library with explicit casing.                                                                   |
+| [ripgrep](https://github.com/microsoft/vscode-ripgrep) 15.0.0 via `@vscode/ripgrep` 1.18.0 |   23/24 | Expanded braces in a Git rule.                                                                             |
+| `ignore-walk` 9.0.1                                                                        |   21/24 | Excluded parent with a negated descendant, case-sensitive rule and literal braces.                         |
+| [fd](https://github.com/sharkdp/fd/releases/tag/v10.5.2) 10.5.2                            |   20/24 | Case folding, literal braces, additional ignore files and Git local excludes.                              |
+| `fdir` + [`gitignore-fs`](https://github.com/jedwards1211/gitignore-fs) 2.2.5              |   20/24 | Ancestor rules outside a repository, brackets in directory names, case sensitivity and Git local excludes. |
+
+The [`fdir` crawler](https://github.com/thecodrr/fdir) owns directory traversal.
+The [`ignore` matcher](https://github.com/kaelzhang/node-ignore) accepts
+patterns relative to one directory. The working adapter reused the nested
+rule translation from Waymark commit `82182d1`, configured case matching
+explicitly and cached matchers by directory. Using a separate matcher for each
+level requires care when a child rule restores a directory that the parent
+matcher still considers excluded.
+
+The [`gitignore-filter` filesystem adapter](https://github.com/BlairCurrey/gitignore-filter)
+can take over that logic, but has little independent adoption. On December
+17, 2026, the npm registry listed 523 dependents for [`fdir`](https://registry.npmjs.org/-/v1/search?text=fdir),
+7,427 for [`ignore`](https://registry.npmjs.org/-/v1/search?text=ignore),
+278 for [`ignore-walk`](https://registry.npmjs.org/-/v1/search?text=ignore-walk)
+and zero for [`gitignore-filter`](https://registry.npmjs.org/-/v1/search?text=gitignore-filter).
+These counts cover published packages. Private repositories and applications
+can also use these libraries.
+
+The standalone [`fd` file finder](https://github.com/sharkdp/fd/blob/v10.5.2/Cargo.toml#L35)
+and ripgrep use the Rust [`ignore` walker](https://docs.rs/ignore/latest/ignore/struct.WalkBuilder.html).
+Using either command in Waymark adds a native executable. The ripgrep test
+used `--files`, hidden files, negative globs for `.git`, optional case folding
+and disabled its config, parent rules, dot ignore files, Git local excludes,
+global ignores and Git repository requirement. A positive inclusion glob can
+override exclusions, so the test filtered the returned paths instead.
+
+### Windows benchmarks for issue #31
 
 On Windows with Node 24.24.0, a temporary Git repository held 20 Markdown
 documents in separate directories below `docs`. The large cases added 100
@@ -150,39 +228,61 @@ groups below `Saved`, each with four three-level branches and one MDX file.
 That adds 1,300 directories below `Saved`. Each case used three warm-ups and
 11 timed in-process `scanDocuments` calls per implementation in rotating
 order. Configuration loading and process startup were outside the timer.
-A separate warm-up trace counted callback, synchronous and promise directory
-reads. The checks compared the expected document or diagnostic paths and
-the full result against the initial PR implementation at `82182d1`.
+An instrumented warm-up counted directory reads. All three implementations
+returned the expected paths and the same full scan results.
 
-Each cell gives median milliseconds / total directory reads. A dash means
-the results were wrong.
+Each cell gives median milliseconds / total directory reads. The last column
+uses the `fdir` 6.5.0 and `ignore` 7.0.18 prototype.
 
-| Case                                     | Globby 16.2.2 | Root-only Globby | Secretlint 14.1.0 |
-| ---------------------------------------- | ------------: | ---------------: | ----------------: |
-| Small tree                               |    11.21 / 44 |       10.29 / 22 |        12.44 / 22 |
-| `Saved/*`                                |  45.86 / 2646 |     29.11 / 1323 |         9.42 / 23 |
-| `Saved/**`                               |  26.24 / 1345 |        9.42 / 22 |         8.65 / 23 |
-| `Saved/`                                 |    13.88 / 44 |        9.29 / 22 |         9.12 / 22 |
-| Root rule restores one group             |  46.13 / 2646 |     27.93 / 1323 |         9.66 / 36 |
-| Nested rule restores one group           |  47.75 / 2646 |                — |         9.95 / 36 |
-| Only nested rules exclude groups         |  30.30 / 1446 |                — |         9.40 / 23 |
-| Visible nested configuration             |  45.27 / 2646 |     27.23 / 1323 |         9.68 / 36 |
-| Recursive inventory of one ignored group |  18.25 / 1336 |        1.95 / 13 |          0.91 / 2 |
-| All groups visible                       |  81.75 / 2646 |     63.12 / 1323 |     117.42 / 1323 |
-| `saved/*` with Git case folding          |  44.40 / 2646 |     27.00 / 1323 |         8.52 / 23 |
+| Case                                     | Globby 16.2.2 | Secretlint 14.1.0 | fdir + ignore |
+| ---------------------------------------- | ------------: | ----------------: | ------------: |
+| Small tree                               |    12.23 / 44 |        10.41 / 22 |     9.85 / 22 |
+| `Saved/*`                                |  46.11 / 2646 |         9.45 / 23 |     9.22 / 23 |
+| `Saved/**`                               |  28.97 / 1345 |         8.97 / 23 |     8.99 / 23 |
+| `Saved/`                                 |     9.83 / 44 |         8.27 / 22 |     8.25 / 22 |
+| Root rule restores one group             |  51.48 / 2646 |         9.91 / 36 |     9.54 / 36 |
+| Nested rule restores one group           |  43.40 / 2646 |         9.74 / 36 |     8.91 / 36 |
+| Only nested rules exclude groups         |  28.62 / 1446 |         8.51 / 23 |     8.46 / 23 |
+| Visible nested configuration             |  50.99 / 2646 |        10.50 / 36 |     9.36 / 36 |
+| Recursive inventory of one ignored group |  20.01 / 1336 |          0.97 / 2 |      0.62 / 0 |
+| All groups visible                       |  78.84 / 2646 |     116.41 / 1323 |  89.07 / 1323 |
+| `saved/*` with Git case folding          |  47.84 / 2646 |         9.03 / 23 |     8.24 / 23 |
 
-With `Saved/*`, Globby 17.0.0 took 47.47 ms and made 2,646 reads.
-Globby 16.2.2 with a hard `Saved/**` exclusion took 10.57 ms and made 44
-reads, but hid re-included files and a visible nested configuration. Globster
-took 8.44 ms and the custom walker took 8.43 ms, both with 23 reads.
-Only the root, `docs`, its 20 children and `Saved` need listing in this case.
+With `Saved/*`, only the root, `docs`, its 20 children and `Saved` need
+listing. In a separate run, Globby 17 also made 2,646 reads. A hard
+`Saved/**` exclusion hid re-included files and a visible nested configuration.
+
+A second benchmark compared 23 repository scenarios from 38 to 102,123 files.
+It included Waymark, Playwright and VS Code snapshots, synthetic repositories,
+scoped inventories and varying fractions of ignored build output. Each
+implementation ran seven timed scans after two warm-ups and five timed CLI
+processes after one warm-up. Markdown paths matched Git with Waymark
+exclusions applied. The three CLIs agreed on output and exit status in all
+23 scenarios. The prototype had the lowest median CLI time in 20 cases.
+Secretlint led on the smallest repository and both scoped inventories.
+
+The fully visible tree showed large timing fluctuations. A separate repeat
+used one warm-up and nine fresh CLI processes per implementation and case.
+The table reports median milliseconds for `waymark status` on a warm filesystem.
+
+| Case                                                       | Globby | Secretlint | fdir + ignore |
+| ---------------------------------------------------------- | -----: | ---------: | ------------: |
+| VS Code 1.106.0 with one invalid frontmatter file excluded |    391 |        420 |           309 |
+| 30,032 files in 3,152 directories                          |    339 |        505 |           264 |
+| 50 packages with local rules                               |    382 |        426 |           305 |
+| 102,122 files with `Saved/*`                               |    403 |        198 |           185 |
+| Same files, all visible                                    |    459 |        857 |           365 |
+
+The timings describe local prototypes. File layout, background load and
+filesystem caching affect absolute times.
 
 ## Recommendation
 
-Delegate traversal and Git rule precedence to `@secretlint/walker`. Keep
-Waymark's scope and configuration exclusions independent of Git negations.
-Use a file filter for patterns such as `docs/*` so they keep their existing
-Waymark meaning. Case folding follows the usual Windows and macOS defaults.
-An explicit Git `core.ignoreCase` override is not read. Recheck the fully
-visible case before adopting this approach for workloads dominated by large
-trees with few ignored directories.
+Use `fdir` for traversal and `ignore` for Git pattern matching. Load rules
+once per directory per scan and apply them before descending. Waymark owns
+the translation of nested rules to Git-root-relative patterns, so retain
+coverage for anchored rules, negations, and literal directory names.
+Keep configured exclusions independent of Git negations. A Waymark glob
+such as `docs/*` excludes direct files while `docs/**` prunes the subtree.
+Case folding follows the Windows and macOS defaults. The scanner does
+not read an explicit Git `core.ignoreCase` override.

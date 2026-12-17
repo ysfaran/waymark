@@ -9,6 +9,11 @@ tags: [agents, release]
 Waymark uses Release Please, GitHub Actions, and npm trusted publishing. No
 long-lived npm token is stored in GitHub.
 
+Waymark stays on `0.x` until we deliberately choose `1.0.0` based on experience
+in real projects. During beta, breaking changes get the same minor version
+bump as features. Keep `bump-minor-pre-major` enabled and check that the
+release PR lists each breaking change and its migration in the changelog.
+
 ## How releases work
 
 CI checks pull requests. Separately, Release Please updates a release pull
@@ -17,15 +22,13 @@ semantic version and the generated changelog:
 
 - `fix:` creates a patch release.
 - `feat:` creates a minor release.
-- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer creates a minor release
-  while Waymark is in the `0.x` beta series. After `1.0.0`, breaking changes
-  create a major release.
+- `feat!:`, `fix!:`, or a `BREAKING CHANGE:` footer marks a breaking change.
+  From `1.0.0` onward, breaking changes create a major release.
 - Other types such as `docs:`, `test:`, and `chore:` do not create a release by
   themselves.
 
-The repository is one release component even though its published package lives
-in `cli`. This keeps repository-level files that ship in the npm tarball, such
-as `README.md`, inside the release scope. Use `docs(readme):` for README changes.
+The repository is one release component because the npm package includes
+root files such as `README.md`. Use `docs(readme):` for README changes.
 When a README change is the only change that should trigger a release, include
 an explicit target version in the commit body:
 
@@ -40,16 +43,15 @@ Replace `X.Y.Z` with the intended next package version. Omit the footer when a
 commits remain non-releasing without this footer. Release Please updates the
 matching versions in both the root and `cli/package.json`.
 
-Merge the release pull request when its version and changelog are ready. The
-same workflow then:
+Merge the release pull request when its version and changelog are ready.
+Release Please then creates a `vX.Y.Z` tag and a GitHub Release. The
+[release workflow](.github/workflows/release.yml) builds one archive from
+that tag, runs the integration suite against an isolated installation and
+publishes [the same archive](docs/adr/0007-publish-the-tested-cli-archive.md)
+to npm only if the tests pass.
 
-1. creates a `vX.Y.Z` tag and a visible GitHub Release;
-2. publishes `cli` to npm through short-lived OIDC credentials;
-3. lets npm attach provenance to the public package.
-
-The release workflow targets `main`, which is this repository's current default
-branch. CI and release run independently, so protect `main` with required CI
-checks instead of repeating those checks in the release workflow.
+Only pushes to `main` trigger this workflow. Merging into `staging` does
+not publish a package. Keep CI checks required on `main`.
 
 ## Keeping the workflow current
 
@@ -59,6 +61,6 @@ weekly. Review and merge those updates like normal dependency changes.
 ## Retrying a failed npm publish
 
 Use **Re-run failed jobs** on the original Release workflow run. The publish job
-will use the same released commit. If npm already accepted the version before
-the job failed, confirm it on npm instead of rerunning because published
-versions cannot be replaced.
+will build and test a fresh archive from the same commit. If npm already
+accepted the version before the job failed, confirm it on npm instead of
+rerunning because published versions cannot be replaced.

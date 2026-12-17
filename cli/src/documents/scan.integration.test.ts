@@ -109,11 +109,11 @@ integrationTest(
     await writeFile(join(rootPath, "Saved/Logs/visible.md"), document);
 
     expect(await scan(rootPath, "Saved/Other")).toMatchObject({
-      reads: ["", "..", "Saved"],
+      reads: [],
       result: { kind: "valid", documents: [] },
     });
     expect(await scan(rootPath, "Saved/Logs")).toMatchObject({
-      reads: ["", "..", "Saved", "Saved/Logs"],
+      reads: ["Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
     });
   },
@@ -148,7 +148,7 @@ integrationTest(
     await writeFile(join(rootPath, "docs/[abc]/deep/waymark.yml"), "");
     await writeFile(join(rootPath, "docs/a/waymark.yml"), "");
     expect(await scan(rootPath, "docs/[abc]", false)).toMatchObject({
-      reads: ["", "docs", "docs/[abc]"],
+      reads: ["docs/[abc]"],
       result: { kind: "valid", documents: [{ path: "docs/[abc]/guide.md" }] },
     });
   },

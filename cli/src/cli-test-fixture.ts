@@ -2,12 +2,8 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { test } from "vitest";
-
-const tsxLoaderPath = fileURLToPath(import.meta.resolve("tsx"));
-const waymarkCliPath = fileURLToPath(new URL("cli.ts", import.meta.url));
+import { inject, test } from "vitest";
 
 export const integrationTest = test.extend<{
   temporaryRepositoryPath: string;
@@ -32,7 +28,7 @@ export function runWaymark({
 }): SpawnSyncReturns<string> {
   return spawnSync(
     process.execPath,
-    ["--import", tsxLoaderPath, waymarkCliPath, ...cliArguments],
+    [inject("waymarkCliPath"), ...cliArguments],
     {
       cwd: workingDirectoryPath,
       encoding: "utf8",
