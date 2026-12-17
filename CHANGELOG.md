@@ -2,6 +2,18 @@
 
 All notable changes to Waymark are documented in this file.
 
+## [0.6.0](https://github.com/ysfaran/waymark/compare/v0.5.0...v0.6.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** Put the category before --scopes in waymark show. Replace waymark show --scopes backend tags with waymark show tags --scopes backend.
+* **cli:** Waymark's `ignore` list now uses Git ignore syntax. For root-only matches, replace `*.md` with `/*.md` and `vendor/` with `/vendor/`. To ignore files directly under `docs` while keeping subdirectories visible, follow `docs/*` with `"!docs/*/"`.
+
+### Features
+
+* **cli:** support space-separated lists and Git ignore rules, bundle the CLI ([#36](https://github.com/ysfaran/waymark/issues/36)) ([f7964c7](https://github.com/ysfaran/waymark/commit/f7964c746140be39be5b395f7cdbed568914fe04))
+
 ## [0.5.0](https://github.com/ysfaran/waymark/compare/v0.4.1...v0.5.0) (2026-12-15)
 
 
