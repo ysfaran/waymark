@@ -78,12 +78,88 @@ integrationTest(
 );
 
 integrationTest(
+  "show accepts scope lists with or without a category",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    await writeVocabularyFixture(repositoryPath);
+    for (const args of [
+      ["tags", "--scopes", "backend", "search-service"],
+      ["tags", "--scopes", "backend", "--scopes", "search-service"],
+      ["tags", "--scopes", "backend,search-service"],
+    ]) {
+      const result = runWaymark({
+        arguments: ["show", ...args],
+        workingDirectoryPath: repositoryPath,
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "Tags:\n" +
+          "  architecture — Architecture (2 documents)\n" +
+          "  typescript — TypeScript (2 documents)\n",
+      );
+      expect(result.stderr).toBe("");
+    }
+
+    const result = runWaymark({
+      arguments: ["show", "--scopes", "backend", "search-service"],
+      workingDirectoryPath: repositoryPath,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Scopes:\n");
+    expect(result.stdout).toContain("Kinds:\n");
+    expect(result.stdout).toContain("Tags:\n");
+    expect(result.stdout).toContain("typescript — TypeScript (2 documents)");
+    expect(result.stderr).toBe("");
+  },
+);
+
+integrationTest(
+  "show treats category names after --scopes as scope identifiers",
+  async ({ temporaryRepositoryPath: repositoryPath }) => {
+    await writeFile(
+      join(repositoryPath, "waymark.yaml"),
+      "scopes:\n  backend: Backend\n  tags: Tags service\n" +
+        "kinds:\n  guide: Guides\ntags:\n  review: Review\n",
+      "utf8",
+    );
+    await writeFile(
+      join(repositoryPath, "guide.md"),
+      "---\nkind: guide\ndescription: Guide\nscopes: [tags]\ntags: [review]\n---\n",
+      "utf8",
+    );
+
+    const allCategories = runWaymark({
+      arguments: ["show", "--scopes", "backend", "tags"],
+      workingDirectoryPath: repositoryPath,
+    });
+    expect(allCategories.status).toBe(0);
+    expect(allCategories.stdout).toContain("Scopes:\n");
+    expect(allCategories.stdout).toContain(
+      "Kinds:\n  guide — Guides (1 document)\n",
+    );
+    expect(allCategories.stdout).toContain(
+      "Tags:\n  review — Review (1 document)\n",
+    );
+    expect(allCategories.stderr).toBe("");
+
+    const categoryFirst = runWaymark({
+      arguments: ["show", "tags", "--scopes", "backend", "tags"],
+      workingDirectoryPath: repositoryPath,
+    });
+    expect(categoryFirst.status).toBe(0);
+    expect(categoryFirst.stdout).toBe(
+      "Tags:\n  review — Review (1 document)\n",
+    );
+    expect(categoryFirst.stderr).toBe("");
+  },
+);
+
+integrationTest(
   "show rejects undeclared and duplicate scope selections",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeVocabularyFixture(repositoryPath);
 
     const undeclaredResult = runWaymark({
-      arguments: ["show", "kinds", "--scopes", "missing"],
+      arguments: ["show", "--scopes", "backend", "tags"],
       workingDirectoryPath: repositoryPath,
     });
     const duplicateResult = runWaymark({
@@ -93,7 +169,7 @@ integrationTest(
 
     expect(undeclaredResult.status).toBe(1);
     expect(undeclaredResult.stderr).toBe(
-      'error: --scopes contains undeclared scope "missing".\n',
+      'error: --scopes contains undeclared scope "tags".\n',
     );
     expect(duplicateResult.status).toBe(1);
     expect(duplicateResult.stderr).toBe(

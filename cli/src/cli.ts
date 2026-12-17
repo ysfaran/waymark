@@ -15,6 +15,15 @@ const program = new Command()
   .version(packageJson.version)
   .exitOverride();
 
+// Commander's default command list ignores custom usage strings.
+const defaultHelp = program.createHelp();
+program.configureHelp({
+  subcommandTerm: (command) =>
+    command.options.length > 0
+      ? `${command.name()} ${command.usage()}`
+      : defaultHelp.subcommandTerm(command),
+});
+
 program.addCommand(createInitCommand());
 program.addCommand(createStatusCommand());
 program.addCommand(createShowCommand());
