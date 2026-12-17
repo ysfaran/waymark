@@ -27,9 +27,17 @@ export async function discoverPaths({
   scope: { relativeDirectoryPath: string; recursive: boolean } | undefined;
   ignorePatterns: string[];
 }): Promise<string[]> {
+  const target = join(rootPath, scope?.relativeDirectoryPath ?? "");
+
+  // fdir treats backslashes in its starting path as directory separators on POSIX.
+  if (sep === "/" && target.includes("\\")) {
+    throw new Error(
+      `Cannot scan a POSIX path containing a backslash: ${target}`,
+    );
+  }
+
   const gitRoot = await findGitRoot(rootPath);
   const gitIgnored = createGitIgnore(gitRoot);
-  const target = join(rootPath, scope?.relativeDirectoryPath ?? "");
   const projectPath = (path: string) =>
     relative(rootPath, path).split(sep).join("/");
 

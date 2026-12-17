@@ -3,6 +3,3 @@ packages:
 
 allowBuilds:
   esbuild: true
-
-patchedDependencies:
-  fdir@6.5.0: patches/fdir@6.5.0.patch

@@ -360,6 +360,9 @@ npx waymark ls -R --unregistered docs
 
 `ls` respects the same [ignore rules](#ignoring-files-and-directories) as `status`.
 The selected directory must be inside the repository root.
+On POSIX systems, the path to the Waymark root or the directory passed to `ls`
+cannot contain a literal backslash. The file walker would treat it as a directory
+separator.
 
 ### `waymark help`
 

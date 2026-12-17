@@ -203,9 +203,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  fdir@6.5.0: f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2
-
 importers:
 
   .:
@@ -242,7 +239,7 @@ importers:
         version: 14.0.3
       fdir:
         specifier: 6.5.0
-        version: 6.5.0(patch_hash=f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2)(picomatch@4.0.7)
+        version: 6.5.0(picomatch@4.0.7)
       ignore:
         specifier: 7.0.18
         version: 7.0.18
@@ -2187,7 +2184,7 @@ snapshots:
 
   expect-type@1.4.0: {}
 
-  fdir@6.5.0(patch_hash=f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2)(picomatch@4.0.7):
+  fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
 
@@ -2309,7 +2306,7 @@ snapshots:
   rollup-plugin-license@3.7.2(picomatch@4.0.7)(rollup@4.62.2):
     dependencies:
       commenting: 1.1.0
-      fdir: 6.5.0(patch_hash=f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2)(picomatch@4.0.7)
+      fdir: 6.5.0(picomatch@4.0.7)
       lodash: 4.18.1
       magic-string: 0.30.21
       moment: 2.31.0
@@ -2396,7 +2393,7 @@ snapshots:
 
   tinyglobby@0.2.17:
     dependencies:
-      fdir: 6.5.0(patch_hash=f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2)(picomatch@4.0.7)
+      fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
 
   tinypool@2.1.0: {}
@@ -2438,7 +2435,7 @@ snapshots:
   vite@7.3.6(@types/node@24.10.10)(tsx@4.20.6)(yaml@2.9.0):
     dependencies:
       esbuild: 0.28.1
-      fdir: 6.5.0(patch_hash=f06e317ace7baef81b5531592ff36f6c852537cad7b52bf065f9ae6f1cb2a5b2)(picomatch@4.0.7)
+      fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
       postcss: 8.5.22
       rollup: 4.62.2

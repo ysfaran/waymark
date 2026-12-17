@@ -6,14 +6,12 @@ import { expect } from "vitest";
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
 integrationTest.skipIf(process.platform === "win32")(
-  "ls preserves literal backslashes in a POSIX directory name",
+  "ls rejects a literal backslash in a POSIX scan path before reading the wrong directory",
   async ({ temporaryRepositoryPath: root }) => {
     const directory = "docs\\manual";
-    await mkdir(join(root, directory, "nested"), { recursive: true });
+    await mkdir(join(root, directory));
     await mkdir(join(root, "docs/manual"), { recursive: true });
     await writeFile(join(root, "waymark.yml"), "kinds: {}\ntags: {}\n");
-    await writeFile(join(root, directory, "guide.md"), "# Guide\n");
-    await writeFile(join(root, directory, "nested/note.md"), "# Note\n");
     await writeFile(join(root, "docs/manual/other.md"), "# Other\n");
 
     const result = runWaymark({
@@ -21,11 +19,12 @@ integrationTest.skipIf(process.platform === "win32")(
       workingDirectoryPath: root,
     });
 
-    expect(result.status).toBe(0);
-    expect(result.stdout).toBe(
-      "docs\\manual/guide.md\ndocs\\manual/nested/note.md\n",
+    const target = await realpath(join(root, directory));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      `error: Cannot scan a POSIX path containing a backslash: ${target}\n`,
     );
-    expect(result.stderr).toBe("");
   },
 );
 
