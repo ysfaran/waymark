@@ -2,6 +2,13 @@
 
 All notable changes to Waymark are documented in this file.
 
+## [0.6.1](https://github.com/ysfaran/waymark/compare/v0.6.0...v0.6.1) (2026-12-24)
+
+
+### Documentation
+
+* **readme:** show how Waymark steers agents to relevant docs ([#38](https://github.com/ysfaran/waymark/issues/38)) ([2d3a6b4](https://github.com/ysfaran/waymark/commit/2d3a6b45b8413f5b50c93cf2a2fdb37ce547ab50))
+
 ## [0.6.0](https://github.com/ysfaran/waymark/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
