@@ -6,11 +6,14 @@
 > features. Check the [changelog](https://github.com/ysfaran/waymark/blob/main/CHANGELOG.md)
 > before upgrading. We'll release 1.0 once Waymark has proven stable in real projects.
 
-Waymark is a small, offline-first CLI that helps coding agents find the right
-repository docs for each task. Add structured frontmatter to existing Markdown
-or MDX files and agents can discover only relevant paths before opening a
-document without reading a large index or following linked navigation files
-that load unrelated context. It is as easy to set up as file-based navigation,
+Waymark is a CLI that helps you steer coding agents toward the right repository
+docs for each task.
+
+![An agent uses Waymark to find the decision behind the /menu redirect and recommends keeping it because printed QR codes on restaurant tables still point to it.](https://raw.githubusercontent.com/ysfaran/waymark/main/docs/assets/waymark-demo.gif)
+
+Add structured frontmatter to existing Markdown or MDX files. Agents can then
+filter docs by metadata and preview paths and descriptions before deciding
+which files to open. Waymark is as easy to set up as file-based navigation,
 but remains deterministic and token-efficient. Unlike RAG or MCP-backed
 retrieval, it needs no ranking, maintained index or retrieval infrastructure.
 

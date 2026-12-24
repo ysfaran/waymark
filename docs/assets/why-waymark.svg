@@ -81,7 +81,7 @@
   <rect class="waymark-card" x="378" y="177" width="218" height="76" rx="12" stroke-width="2" />
   <text class="heading" x="396" y="205" font-size="17" font-weight="700">Waymark</text>
   <text class="muted" x="396" y="227" font-size="13">Relevant paths before files open</text>
-  <text class="muted" x="396" y="244" font-size="12">Offline · deterministic · lightweight</text>
+  <text class="muted" x="396" y="244" font-size="12">Runs locally · No index needed</text>
 
   <circle class="retrieval-dot" cx="746" cy="125" r="9" />
   <rect class="card" x="650" y="139" width="236" height="58" rx="10" />
