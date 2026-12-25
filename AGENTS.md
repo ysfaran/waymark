@@ -16,7 +16,10 @@ filters alone are too broad.
 
 ### Skills: local & installation
 
-Edit local skills only in `skills/`, never in generated `.agents/` or `.claude/` copies. Run `pnpm skills:refresh` to install or refresh local and external skills.
+Run `pnpm skills:install` to restore locked skills for Codex and Claude Code.
+Edit local skills in `skills/`, then run `pnpm skills:refresh` and review the
+`skills-lock.json` diff. The copies in `.agents/skills/` and `.claude/skills/`
+are generated.
 
 ### Issue tracker
 

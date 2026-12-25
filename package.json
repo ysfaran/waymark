@@ -13,8 +13,8 @@
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "skills:install": "./install-skills.sh",
-    "skills:refresh": "rm -rf .agents .claude && pnpm skills:install"
+    "skills:install": "skills install -a codex claude-code --frozen-lockfile",
+    "skills:refresh": "skills install -a codex claude-code --force --no-frozen-lockfile"
   },
   "devDependencies": {
     "@tsconfig/node24": "24.0.4",
@@ -22,7 +22,7 @@
     "oxfmt": "0.60.0",
     "oxlint": "1.75.0",
     "oxlint-tsgolint": "7.0.2001",
-    "skills": "1.5.14",
+    "skills": "1.12.2",
     "typescript": "7.0.2"
   },
   "devEngines": {

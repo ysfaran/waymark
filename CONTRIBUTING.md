@@ -17,11 +17,19 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Optionally, install or refresh the repository's agent skills:
+To use the repository's optional skills in Codex or Claude Code, restore
+the versions in `skills-lock.json` with the following command.
 
 ```sh
-pnpm skills:refresh
+pnpm skills:install
 ```
+
+After editing a local skill in `skills/`, run `pnpm skills:refresh`.
+To update external skills, run `pnpm exec skills update --project`.
+Review and commit the resulting lockfile changes.
+
+Both agents read `AGENTS.md`. If you used the old installer, remove its
+generated root `CLAUDE.md` after checking it contains no custom instructions.
 
 Run the CLI directly from TypeScript during development:
 
