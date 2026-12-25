@@ -71,11 +71,7 @@ npm install --save-dev waymark-docs
 
 2. Ask your coding agent to use `waymark-setup`. This one-time interactive
    setup installs the CLI, configures the repository, registers useful
-   documents and adds this instruction to `AGENTS.md`, `CLAUDE.md` or an
-   equivalent file.
-
-   > Run `waymark discover` before non-trivial tasks and follow its guidance.
-
+   documents and updates your agent instructions automatically.
 3. Review the generated `waymark.yml`, then give a fresh agent a non-trivial
    task. Confirm it follows the guidance from [`waymark discover`](#waymark-discover)
    and reads the relevant documents before working.
@@ -198,45 +194,10 @@ npx waymark status
 
 ### `waymark discover`
 
-Start with `waymark discover`. Choose the descriptions that fit your task
-and follow the examples it prints. Each step validates the whole repository.
-
-```text
-waymark discover [--all | --scopes <scope...>] [--kinds <kind...>] [--tags <tag...>]
-```
-
-**With scopes**, the first step shows only scopes used by documents, even in
-a small repository. For a partial refund, you might choose payments, then
-narrow a large selection to refund guides.
-
-```sh
-waymark discover
-waymark discover --scopes payments
-waymark discover --scopes payments --kinds guide --tags refunds
-```
-
-**Without scopes**, discovery skips straight to files or to the kinds and
-tags in use. For example, to find refund documents across the repository:
-
-```sh
-waymark discover
-waymark discover --tags refunds
-```
-
-With one to five matches, read the relevant files from the paths and
-descriptions shown. With six or more, choose a kind, a tag or both. Once you
-supply either filter, you get all matching paths, even for large selections.
-If nothing matches, relax the filters.
-
-Separate values with spaces or commas, or repeat a flag. Any value within
-each flag matches, and every supplied flag must match. A document matching
-multiple scopes appears once. Explicit scopes exclude unscoped documents.
-Use `waymark discover --all` to skip scope selection and include them.
-Without `--scopes`, kind and tag filters apply repository-wide.
-
-Proceed when the documents answer your question. If no descriptions fit or
-an error code remains unexplained, you can search document bodies across
-the repository with `waymark find --grep 'REFUND_LIMIT'`.
+`waymark discover` helps agents find relevant documents one step at a time.
+Waymark decides when to show scopes, offer kinds and tags to narrow a large
+selection, or list file paths and descriptions. The agent chooses what fits
+the task and decides when it has enough context to proceed.
 
 ### `waymark show`
 
