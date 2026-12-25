@@ -16,10 +16,8 @@ filters alone are too broad.
 
 ### Skills: local & installation
 
-Run `pnpm skills:install` to restore locked skills for Codex and Claude Code.
-Edit local skills in `skills/`, then run `pnpm skills:refresh` and review the
-`skills-lock.json` diff. The copies in `.agents/skills/` and `.claude/skills/`
-are generated.
+Edit local skills only in `skills/`. After edits, run
+`pnpm exec skills add ./skills -a codex claude-code -y` and review `skills-lock.json`.
 
 ### Issue tracker
 

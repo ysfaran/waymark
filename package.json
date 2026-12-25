@@ -13,8 +13,7 @@
     "lint": "oxlint .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "skills:install": "skills install -a codex claude-code --frozen-lockfile",
-    "skills:refresh": "skills install -a codex claude-code --force --no-frozen-lockfile"
+    "skills:install": "skills install -a codex claude-code --frozen-lockfile"
   },
   "devDependencies": {
     "@tsconfig/node24": "24.0.4",
