@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { isErrorWithCode } from "../filesystem.js";
+import { isErrorWithCode } from "../utils/filesystem.js";
 import {
   defaultConfigFileName,
   findConfigurationPath,

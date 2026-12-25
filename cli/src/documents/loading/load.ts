@@ -4,77 +4,51 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import {
   allowedConfigFileNames,
   type Configuration,
-} from "../configuration/index.js";
-import { isErrorWithCode } from "../filesystem.js";
-import { classifyDocument } from "./classify.js";
-import { discoverPaths } from "./discover.js";
-import { createUsageCounts, incrementUsageCount } from "./usage-counts.js";
+} from "../../configuration/index.js";
+import { compareDiagnostics, type Diagnostic } from "../../diagnostics.js";
+import { isErrorWithCode } from "../../utils/filesystem.js";
+import { classifyDocument, type ClassifiedDocument } from "./classification.js";
+import { collectCandidatePaths } from "./traversal.js";
 
-export type WaymarkDocument = {
-  path: string;
-  kind: string;
-  description: string;
-  scopes: string[];
-  tags: string[];
-  body: string;
-};
+export type WaymarkDocument = ClassifiedDocument & { path: string };
 
-export type DocumentScanDiagnostic = {
-  path: string;
-  field: string;
-  message: string;
-};
-
-type DocumentScanScope = {
+type DocumentLoadScope = {
   directoryPath: string;
   recursive: boolean;
 };
 
-export type DocumentScanResult =
+export type DocumentLoadResult =
   | {
       kind: "valid";
       documents: WaymarkDocument[];
       unregisteredDocuments: string[];
-      scopeUsageCounts: Map<string, number>;
-      kindUsageCounts: Map<string, number>;
-      tagUsageCounts: Map<string, number>;
     }
   | {
       kind: "invalid";
-      diagnostics: DocumentScanDiagnostic[];
+      diagnostics: Diagnostic[];
     };
 
-export async function scanDocuments({
+export async function loadDocuments({
   rootPath,
   configuration,
   scope,
 }: {
   rootPath: string;
   configuration: Configuration;
-  scope?: DocumentScanScope;
-}): Promise<DocumentScanResult> {
-  const { rootPath: scanRootPath, scope: resolvedScope } =
-    await resolveDocumentScanScope({ rootPath, scope });
-  const discoveredPaths = await discoverPaths({
-    rootPath: scanRootPath,
+  scope?: DocumentLoadScope;
+}): Promise<DocumentLoadResult> {
+  const { rootPath: resolvedRootPath, scope: resolvedScope } =
+    await resolveDocumentLoadScope({ rootPath, scope });
+  const candidatePaths = await collectCandidatePaths({
+    rootPath: resolvedRootPath,
     scope: resolvedScope,
     ignorePatterns: configuration.ignorePatterns,
   });
   const documents: WaymarkDocument[] = [];
-  const scopeUsageCounts = createUsageCounts(configuration.scopes);
-  const kindUsageCounts = createUsageCounts(configuration.kinds);
-  const tagUsageCounts = createUsageCounts(configuration.tags);
-  const diagnostics: DocumentScanDiagnostic[] = [];
+  const diagnostics: Diagnostic[] = [];
   const unregisteredDocuments: string[] = [];
-  const registrationPolicy = {
-    requireNamespace: configuration.requireNamespace,
-    requireScopes: configuration.requireScopes,
-    declaredScopes: configuration.scopes,
-    declaredKinds: configuration.kinds,
-    declaredTags: configuration.tags,
-  };
 
-  for (const path of discoveredPaths.sort(compareText)) {
+  for (const path of candidatePaths.sort(compareText)) {
     if (allowedConfigFileNames.some((fileName) => fileName === path)) continue;
     if (
       allowedConfigFileNames.some((fileName) => path.endsWith(`/${fileName}`))
@@ -87,10 +61,10 @@ export async function scanDocuments({
       continue;
     }
 
-    const source = await readFile(join(scanRootPath, path), "utf8");
+    const source = await readFile(join(resolvedRootPath, path), "utf8");
     const classification = classifyDocument({
       source,
-      registrationPolicy,
+      policy: configuration,
       path,
     });
     if (classification.kind === "unregistered") {
@@ -102,13 +76,7 @@ export async function scanDocuments({
       continue;
     }
 
-    const document = { path, ...classification.document };
-    documents.push(document);
-    for (const scope of document.scopes) {
-      incrementUsageCount(scopeUsageCounts, scope);
-    }
-    incrementUsageCount(kindUsageCounts, document.kind);
-    for (const tag of document.tags) incrementUsageCount(tagUsageCounts, tag);
+    documents.push({ path, ...classification.document });
   }
 
   if (diagnostics.length > 0) {
@@ -122,18 +90,15 @@ export async function scanDocuments({
     kind: "valid",
     documents,
     unregisteredDocuments,
-    scopeUsageCounts,
-    kindUsageCounts,
-    tagUsageCounts,
   };
 }
 
-async function resolveDocumentScanScope({
+async function resolveDocumentLoadScope({
   rootPath,
   scope,
 }: {
   rootPath: string;
-  scope: DocumentScanScope | undefined;
+  scope: DocumentLoadScope | undefined;
 }): Promise<{
   rootPath: string;
   scope: { relativeDirectoryPath: string; recursive: boolean } | undefined;
@@ -177,17 +142,6 @@ async function resolveDocumentScanScope({
       recursive: scope.recursive,
     },
   };
-}
-
-function compareDiagnostics(
-  left: DocumentScanDiagnostic,
-  right: DocumentScanDiagnostic,
-): number {
-  return (
-    compareText(left.path, right.path) ||
-    compareText(left.field, right.field) ||
-    compareText(left.message, right.message)
-  );
 }
 
 function compareText(left: string, right: string): number {

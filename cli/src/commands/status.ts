@@ -1,8 +1,8 @@
 import { Command } from "commander";
 
 import { loadConfiguration } from "../configuration/index.js";
-import { compareDiagnostics, throwDiagnostics } from "../diagnostics.js";
-import { scanDocuments } from "../documents/index.js";
+import { throwDiagnostics } from "../diagnostics.js";
+import { loadDocuments } from "../documents/index.js";
 
 export function createStatusCommand(): Command {
   return new Command("status")
@@ -18,17 +18,17 @@ export function createStatusCommand(): Command {
       }
 
       const { configuration, rootPath } = loadedConfiguration;
-      const documentScan = await scanDocuments({ rootPath, configuration });
-      if (documentScan.kind === "invalid") {
+      const loadedDocuments = await loadDocuments({ rootPath, configuration });
+      if (loadedDocuments.kind === "invalid") {
         process.stdout.write(`Root: ${rootPath}\n` + "Status: invalid\n");
-        throwDiagnostics(documentScan.diagnostics.sort(compareDiagnostics));
+        throwDiagnostics(loadedDocuments.diagnostics);
       }
 
       const output =
         `Root: ${rootPath}\n` +
         "Status: valid\n" +
-        `Waymark Documents: ${documentScan.documents.length}\n` +
-        `Unregistered Documents: ${documentScan.unregisteredDocuments.length}\n` +
+        `Waymark Documents: ${loadedDocuments.documents.length}\n` +
+        `Unregistered Documents: ${loadedDocuments.unregisteredDocuments.length}\n` +
         `Scopes: ${configuration.scopes.size}\n` +
         `Kinds: ${configuration.kinds.size}\n` +
         `Tags: ${configuration.tags.size}\n`;

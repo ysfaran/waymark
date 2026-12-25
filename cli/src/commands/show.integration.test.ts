@@ -35,7 +35,7 @@ integrationTest(
 );
 
 integrationTest(
-  "show narrows kind usage to selected scopes and lists scopes independently",
+  "show narrows kind counts while scope counts remain repository-wide",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeVocabularyFixture(repositoryPath);
 
@@ -44,7 +44,7 @@ integrationTest(
       workingDirectoryPath: repositoryPath,
     });
     const scopesResult = runWaymark({
-      arguments: ["show", "scopes"],
+      arguments: ["show", "scopes", "--scopes", "backend"],
       workingDirectoryPath: repositoryPath,
     });
 

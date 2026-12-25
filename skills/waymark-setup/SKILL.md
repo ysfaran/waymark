@@ -24,17 +24,17 @@ different choice.
    - `Suggested kinds (<N>):` show every identifier with a short purpose.
    - `Tags:` say they are deferred until the documents selected for registration are reviewed.
    - `Setup changes:` state whether the dependency and configuration will be added or updated, and name the files.
-   - `Agent guidance:` say you will add the `waymark`-skill instruction to the chosen agent-instruction file.
+   - `Agent guidance:` show the discovery instruction with the repository's local runner and name the agent-instruction file.
    - End with one direct approval question covering those material choices.
 
    Keep this preview easy to scan. Show actual names and counts; avoid hidden technical details, speculative tags, and path-by-path registration proposals.
 
-5. After approval, install the dependency if absent and use that package manager's local binary runner for every Waymark command. Add this exact block to the approved agent-instruction file:
+5. After approval, install the dependency if absent. Use the package manager's local runner for every Waymark command. Add the following block to the approved agent-instruction file, adapting `pnpm exec` to the repository's package manager.
 
    ```md
    ## Context Discovery
 
-   For non-trivial tasks, use the `waymark` skill to find relevant context.
+   Run `pnpm exec waymark discover` before non-trivial tasks and follow its guidance. Use `pnpm exec` for the Waymark commands it prints.
    ```
 
    When no configuration exists, run `waymark init` from the repository root and tailor its generated `waymark.yml`; edit an existing configuration in place. Keep `tags: {}` until candidate review establishes useful topics.

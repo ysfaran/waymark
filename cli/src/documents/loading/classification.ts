@@ -1,45 +1,39 @@
-import { parse } from "yaml";
 import { z } from "zod";
 
-import type { ConfigurationDeclaration } from "../configuration/index.js";
+import type { Configuration } from "../../configuration/index.js";
+import type { Diagnostic } from "../../diagnostics.js";
+import { parseFrontmatter } from "../../utils/frontmatter.js";
 
 const rawFrontmatterSchema = z.record(z.string(), z.unknown());
 
 type RawFrontmatter = z.infer<typeof rawFrontmatterSchema>;
 
-type DocumentRegistrationPolicy = {
-  requireNamespace: boolean;
-  requireScopes: boolean;
-  declaredScopes: Map<string, ConfigurationDeclaration>;
-  declaredKinds: Map<string, ConfigurationDeclaration>;
-  declaredTags: Map<string, ConfigurationDeclaration>;
-};
+type DocumentClassificationPolicy = Pick<
+  Configuration,
+  "requireNamespace" | "requireScopes" | "scopes" | "kinds" | "tags"
+>;
 
-type ClassifiedDocument = z.infer<ReturnType<typeof createDocumentSchema>> & {
+export type ClassifiedDocument = z.infer<
+  ReturnType<typeof createDocumentSchema>
+> & {
   body: string;
-};
-
-type DocumentDiagnostic = {
-  path: string;
-  field: string;
-  message: string;
 };
 
 type DocumentClassification =
   | { kind: "unregistered" }
-  | { kind: "invalid"; diagnostics: DocumentDiagnostic[] }
-  | { kind: "registered"; document: ClassifiedDocument };
+  | { kind: "invalid"; diagnostics: Diagnostic[] }
+  | { kind: "waymark"; document: ClassifiedDocument };
 
 export function classifyDocument({
   source,
-  registrationPolicy,
+  policy,
   path,
 }: {
   source: string;
-  registrationPolicy: DocumentRegistrationPolicy;
+  policy: DocumentClassificationPolicy;
   path: string;
 }): DocumentClassification {
-  const frontmatter = readFrontmatter(source);
+  const frontmatter = parseFrontmatter(source);
   if (frontmatter.kind === "malformed") {
     return {
       kind: "invalid",
@@ -59,56 +53,26 @@ export function classifyDocument({
   const frontmatterResult = rawFrontmatterSchema.safeParse(frontmatter.value);
   if (!frontmatterResult.success) return { kind: "unregistered" };
 
-  return validateRegistration({
+  return classifyMetadata({
     frontmatter: frontmatterResult.data,
     body: frontmatter.body,
-    registrationPolicy,
+    policy,
     path,
   });
 }
 
-function readFrontmatter(
-  source: string,
-):
-  | { kind: "none" }
-  | { kind: "malformed" }
-  | { kind: "parsed"; value: unknown; body: string } {
-  if (!source.startsWith("---\n") && !source.startsWith("---\r\n")) {
-    return { kind: "none" };
-  }
-
-  const match = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(source);
-  if (!match) return { kind: "malformed" };
-
-  try {
-    return {
-      kind: "parsed",
-      value: parse(match[1]) as unknown,
-      body: source.slice(match[0].length),
-    };
-  } catch {
-    return { kind: "malformed" };
-  }
-}
-
-function validateRegistration({
+function classifyMetadata({
   frontmatter,
   body,
-  registrationPolicy,
+  policy,
   path,
 }: {
   frontmatter: RawFrontmatter;
   body: string;
-  registrationPolicy: DocumentRegistrationPolicy;
+  policy: DocumentClassificationPolicy;
   path: string;
 }): DocumentClassification {
-  const {
-    requireNamespace,
-    requireScopes,
-    declaredScopes,
-    declaredKinds,
-    declaredTags,
-  } = registrationPolicy;
+  const { requireNamespace } = policy;
   const hasNamespace = Object.hasOwn(frontmatter, "waymark");
   const hasRecognizedFlatMetadata =
     Object.hasOwn(frontmatter, "kind") &&
@@ -142,12 +106,7 @@ function validateRegistration({
         tags: frontmatter.tags,
       };
   const fieldPrefix = namespaced ? "waymark." : "";
-  const metadataResult = createDocumentSchema({
-    requireScopes,
-    declaredScopes,
-    declaredKinds,
-    declaredTags,
-  }).safeParse(value);
+  const metadataResult = createDocumentSchema(policy).safeParse(value);
   if (!metadataResult.success) {
     return {
       kind: "invalid",
@@ -161,22 +120,17 @@ function validateRegistration({
   }
 
   return {
-    kind: "registered",
+    kind: "waymark",
     document: { ...metadataResult.data, body },
   };
 }
 
 function createDocumentSchema({
   requireScopes,
-  declaredScopes,
-  declaredKinds,
-  declaredTags,
-}: {
-  requireScopes: boolean;
-  declaredScopes: Map<string, ConfigurationDeclaration>;
-  declaredKinds: Map<string, ConfigurationDeclaration>;
-  declaredTags: Map<string, ConfigurationDeclaration>;
-}) {
+  scopes: declaredScopes,
+  kinds: declaredKinds,
+  tags: declaredTags,
+}: DocumentClassificationPolicy) {
   return z.strictObject(
     {
       kind: z
@@ -293,8 +247,8 @@ function createDocumentDiagnostics({
   path: string;
   fieldPrefix: string;
   rootField: string;
-}): DocumentDiagnostic[] {
-  const diagnostics: DocumentDiagnostic[] = [];
+}): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
   for (const issue of error.issues) {
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) {

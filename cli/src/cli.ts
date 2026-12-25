@@ -3,6 +3,7 @@
 import { CommanderError, Command } from "commander";
 
 import packageJson from "../package.json" with { type: "json" };
+import { createDiscoverCommand } from "./commands/discover.js";
 import { createFindCommand } from "./commands/find.js";
 import { createInitCommand } from "./commands/init.js";
 import { createLsCommand } from "./commands/ls.js";
@@ -11,7 +12,7 @@ import { createStatusCommand } from "./commands/status.js";
 
 const program = new Command()
   .name("waymark")
-  .description("Discover repository documentation deterministically")
+  .description("Help coding agents find repository documentation")
   .version(packageJson.version)
   .exitOverride();
 
@@ -26,6 +27,7 @@ program.configureHelp({
 
 program.addCommand(createInitCommand());
 program.addCommand(createStatusCommand());
+program.addCommand(createDiscoverCommand());
 program.addCommand(createShowCommand());
 program.addCommand(createFindCommand());
 program.addCommand(createLsCommand());

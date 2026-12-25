@@ -413,7 +413,7 @@ integrationTest(
 );
 
 integrationTest(
-  "find rejects malformed content regexes before repository discovery",
+  "find rejects malformed content regexes before loading the configuration",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     for (const option of ["--grep", "--grep-invert"]) {
       for (const pattern of ["[", "/[/", "/sample/gg"]) {

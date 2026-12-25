@@ -5,18 +5,18 @@ import { join, relative, sep } from "node:path";
 
 import { expect, vi } from "vitest";
 
-import { integrationTest } from "../cli-test-fixture.js";
-import { loadConfiguration } from "../configuration/index.js";
-import { scanDocuments, type DocumentScanResult } from "./scan.js";
+import { integrationTest } from "../../cli-test-fixture.js";
+import { loadConfiguration } from "../../configuration/index.js";
+import { loadDocuments, type DocumentLoadResult } from "./load.js";
 
-type Scan = (
+type Load = (
   rootPath: string,
   directory?: string,
   recursive?: boolean,
-) => Promise<{ result: DocumentScanResult; reads: string[] }>;
+) => Promise<{ result: DocumentLoadResult; reads: string[] }>;
 
-const scanTest = integrationTest.extend<{ scan: Scan }>({
-  scan: async ({ onTestFinished }, use) => {
+const loadTest = integrationTest.extend<{ load: Load }>({
+  load: async ({ onTestFinished }, use) => {
     // The walker imports named fs functions. Keep the spies visible to ESM callers.
     const readdir = vi.spyOn(fs, "readdir");
     onTestFinished(() => {
@@ -36,7 +36,7 @@ const scanTest = integrationTest.extend<{ scan: Scan }>({
         throw new Error("Invalid test configuration");
       readdir.mockClear();
       readdirSync.mockClear();
-      const result = await scanDocuments({
+      const result = await loadDocuments({
         ...loaded,
         scope: directory
           ? { directoryPath: join(rootPath, directory), recursive }
@@ -55,9 +55,9 @@ const configuration = "kinds: {guide: Guides}\ntags: {}\n";
 const document = "---\nkind: guide\ndescription: A guide\n---\n";
 
 for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {
-  scanTest(
+  loadTest(
     `does not enter ignored children when Git excludes ${pattern}`,
-    async ({ temporaryRepositoryPath: rootPath, scan }) => {
+    async ({ temporaryRepositoryPath: rootPath, load }) => {
       await mkdir(join(rootPath, "Saved/Logs/Deep"), { recursive: true });
       await writeFile(join(rootPath, "waymark.yml"), configuration);
       await writeFile(join(rootPath, ".gitignore"), pattern + "\n");
@@ -66,7 +66,7 @@ for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {
       await writeFile(join(rootPath, "Saved/Logs/.gitignore"), "!Deep/\n");
       await writeFile(join(rootPath, "Saved/Logs/waymark.yaml"), "");
 
-      const { result, reads } = await scan(rootPath);
+      const { result, reads } = await load(rootPath);
       expect(result).toMatchObject({
         kind: "valid",
         documents: [{ path: "visible.md" }],
@@ -76,9 +76,9 @@ for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {
   );
 }
 
-scanTest(
+loadTest(
   "visits a re-included directory once and applies nested ignore rules before descending",
-  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+  async ({ temporaryRepositoryPath: rootPath, load }) => {
     await mkdir(join(rootPath, "Saved/Logs/Deep"), { recursive: true });
     await mkdir(join(rootPath, "Saved/Logs/Hidden"));
     await mkdir(join(rootPath, "Saved/Other"));
@@ -88,7 +88,7 @@ scanTest(
     await writeFile(join(rootPath, "Saved/Logs/Deep/visible.md"), document);
     await writeFile(join(rootPath, "Saved/Logs/Hidden/waymark.yml"), "");
 
-    const { result, reads } = await scan(rootPath);
+    const { result, reads } = await load(rootPath);
     expect(reads).toEqual(["", "Saved", "Saved/Logs", "Saved/Logs/Deep"]);
     expect(result).toMatchObject({
       kind: "valid",
@@ -96,7 +96,7 @@ scanTest(
     });
 
     await writeFile(join(rootPath, "Saved/Logs/Deep/waymark.yaml"), "");
-    expect((await scan(rootPath)).result).toMatchObject({
+    expect((await load(rootPath)).result).toMatchObject({
       kind: "invalid",
       diagnostics: [
         { path: "Saved/Logs/Deep/waymark.yaml", field: "configuration" },
@@ -105,9 +105,9 @@ scanTest(
   },
 );
 
-scanTest(
-  "scoped scans inherit Git rules above the configuration and honor nested negations",
-  async ({ temporaryRepositoryPath, scan }) => {
+loadTest(
+  "directory loads inherit Git rules above the configuration and honor nested negations",
+  async ({ temporaryRepositoryPath, load }) => {
     const rootPath = join(temporaryRepositoryPath, "project");
     await mkdir(join(temporaryRepositoryPath, ".git"));
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
@@ -124,20 +124,20 @@ scanTest(
     await writeFile(join(rootPath, "Saved/Logs/hidden.md"), document);
     await writeFile(join(rootPath, "Saved/Logs/visible.md"), document);
 
-    expect(await scan(rootPath, "Saved/Other")).toMatchObject({
+    expect(await load(rootPath, "Saved/Other")).toMatchObject({
       reads: [],
       result: { kind: "valid", documents: [] },
     });
-    expect(await scan(rootPath, "Saved/Logs")).toMatchObject({
+    expect(await load(rootPath, "Saved/Logs")).toMatchObject({
       reads: ["Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
     });
   },
 );
 
-scanTest(
+loadTest(
   "a globstar after a literal prefix matches zero or more directories without losing its anchor",
-  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+  async ({ temporaryRepositoryPath: rootPath, load }) => {
     await mkdir(join(rootPath, "docs/alpha/deep"), { recursive: true });
     await writeFile(
       join(rootPath, "waymark.yml"),
@@ -161,7 +161,7 @@ scanTest(
       await writeFile(join(rootPath, path), document);
     }
 
-    expect(await scan(rootPath)).toMatchObject({
+    expect(await load(rootPath)).toMatchObject({
       reads: ["", "docs", "docs/alpha", "docs/alpha/deep"],
       result: {
         kind: "valid",
@@ -175,9 +175,9 @@ scanTest(
   },
 );
 
-scanTest(
+loadTest(
   "Waymark rules prune matching directories unless a later rule restores them",
-  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+  async ({ temporaryRepositoryPath: rootPath, load }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Saved/Other"));
     await writeFile(
@@ -187,7 +187,7 @@ scanTest(
     await writeFile(join(rootPath, "Saved/hidden.md"), document);
     await writeFile(join(rootPath, "Saved/Logs/visible.md"), document);
 
-    expect(await scan(rootPath)).toMatchObject({
+    expect(await load(rootPath)).toMatchObject({
       reads: ["", "Saved"],
       result: { kind: "valid", documents: [] },
     });
@@ -197,36 +197,36 @@ scanTest(
       configuration +
         'ignore: ["Saved/*", "!Saved/Logs/", "!Saved/Other/guide.md"]\n',
     );
-    expect(await scan(rootPath, "Saved/Other")).toMatchObject({
+    expect(await load(rootPath, "Saved/Other")).toMatchObject({
       reads: [],
       result: { kind: "valid", documents: [] },
     });
-    expect(await scan(rootPath)).toMatchObject({
+    expect(await load(rootPath)).toMatchObject({
       reads: ["", "Saved", "Saved/Logs"],
       result: { kind: "valid", documents: [{ path: "Saved/Logs/visible.md" }] },
     });
   },
 );
 
-scanTest(
-  "a non-recursive inventory treats glob characters in the directory name literally",
-  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+loadTest(
+  "non-recursive loading treats glob characters in the directory name literally",
+  async ({ temporaryRepositoryPath: rootPath, load }) => {
     await mkdir(join(rootPath, "docs/[abc]/deep"), { recursive: true });
     await mkdir(join(rootPath, "docs/a"));
     await writeFile(join(rootPath, "waymark.yml"), configuration);
     await writeFile(join(rootPath, "docs/[abc]/guide.md"), document);
     await writeFile(join(rootPath, "docs/[abc]/deep/waymark.yml"), "");
     await writeFile(join(rootPath, "docs/a/waymark.yml"), "");
-    expect(await scan(rootPath, "docs/[abc]", false)).toMatchObject({
+    expect(await load(rootPath, "docs/[abc]", false)).toMatchObject({
       reads: ["docs/[abc]"],
       result: { kind: "valid", documents: [{ path: "docs/[abc]/guide.md" }] },
     });
   },
 );
 
-scanTest(
+loadTest(
   "Git and Waymark rules use the platform default for case sensitivity",
-  async ({ temporaryRepositoryPath: rootPath, scan }) => {
+  async ({ temporaryRepositoryPath: rootPath, load }) => {
     await mkdir(join(rootPath, "Saved/Logs"), { recursive: true });
     await mkdir(join(rootPath, "Build"));
     await writeFile(
@@ -238,7 +238,7 @@ scanTest(
     await writeFile(join(rootPath, "Saved/Logs/guide.md"), document);
     const ignoreCase =
       process.platform === "win32" || process.platform === "darwin";
-    expect(await scan(rootPath)).toMatchObject({
+    expect(await load(rootPath)).toMatchObject({
       reads: ignoreCase ? ["", "Saved"] : ["", "Build", "Saved", "Saved/Logs"],
       result: {
         kind: "valid",

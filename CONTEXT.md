@@ -1,7 +1,7 @@
 # Waymark
 
-Waymark helps coding agents selectively discover repository documentation
-without interpreting the agent's task.
+Waymark helps coding agents find repository documentation without interpreting
+the agent's task.
 
 ## Language
 
@@ -11,31 +11,57 @@ task and queries Waymark with those criteria.
 _Avoid_: User, Waymark agent
 
 **Document Discovery**:
-Selecting repository documents through explicit criteria supplied by a coding
-agent. Discovery does not infer intent or judge semantic relevance.
-_Avoid_: AI search, semantic search
+The guided, incremental process a **Coding Agent** starts with to find relevant
+**Waymark Documents**. Waymark offers **Vocabulary** to narrow the results
+when needed, and the agent decides what to read and when to proceed.
+_Avoid_: Document Loading, semantic search
+
+**Waymark Configuration**:
+The repository-wide declaration of **Vocabulary**, rules for recognizing and
+validating **Waymark Metadata**, and paths to ignore during **Document Loading**.
+_Avoid_: Package configuration, document index
+
+**Vocabulary**:
+The **Document Scopes**, **Document Kinds**, and **Document Tags** declared
+in the **Waymark Configuration**, including their descriptions.
+_Avoid_: Document metadata, used identifiers
+
+**Document Loading**:
+The process of collecting and classifying candidate Markdown and MDX files
+across the repository or within a selected directory. It yields **Waymark
+Documents** and **Unregistered Documents** or reports validation errors.
+_Avoid_: Document Discovery, indexing
+
+**Document Classification**:
+The determination of whether a candidate file is a **Waymark Document**, an
+**Unregistered Document**, or invalid under the **Waymark Configuration**.
+_Avoid_: Document Discovery, registration
 
 **Waymark Document**:
-A repository Markdown or MDX file that opts into document discovery by
-declaring valid Waymark metadata. Files without that metadata are not Waymark
-Documents.
+A repository Markdown or MDX file that declares valid **Waymark Metadata**.
 _Avoid_: Indexed document, registered file
 
 **Unregistered Document**:
-A candidate Markdown or MDX file that has no Waymark Metadata. It is outside
-document discovery and is not an invalid Waymark Document.
+A candidate Markdown or MDX file with no **Waymark Metadata** recognized under
+the **Waymark Configuration**. Malformed frontmatter or invalid metadata
+causes a validation error.
 _Avoid_: Invalid document, missing document
 
 **Waymark Metadata**:
-The frontmatter declaration that opts a Markdown file into document discovery
-and describes how coding agents can select it. It identifies one document kind,
-provides a description, and may add scopes and tags.
+The frontmatter declaration that identifies a Markdown or MDX file as a
+**Waymark Document**. It specifies a **Document Kind** and **Document
+Description** and may include **Document Scopes** and **Document Tags**.
 _Avoid_: Document attributes, index fields
 
 **Document Scope**:
 An optional part of a repository to which a Waymark Document applies. A
 document may apply to multiple scopes regardless of where its file is stored.
 _Avoid_: Document location, directory
+
+**Unscoped Document**:
+A **Waymark Document** with no **Document Scope**. It is eligible for
+repository-wide selection and excluded by any explicit scope selection.
+_Avoid_: Unregistered Document, global document
 
 **Document Kind**:
 The single primary role of a Waymark Document, expressing why a coding agent

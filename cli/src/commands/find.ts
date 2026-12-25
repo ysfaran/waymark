@@ -1,12 +1,13 @@
 import { Command } from "commander";
 
 import { loadConfiguration } from "../configuration/index.js";
-import { compareDiagnostics, throwDiagnostics } from "../diagnostics.js";
+import { throwDiagnostics } from "../diagnostics.js";
 import {
   filterDocuments,
-  scanDocuments,
+  loadDocuments,
   type WaymarkDocument,
 } from "../documents/index.js";
+import { parseIdentifierList } from "../vocabulary.js";
 
 type FindOptions = {
   scopes?: string[];
@@ -35,7 +36,7 @@ type ProjectedDocument = {
 
 export function createFindCommand(): Command {
   return new Command("find")
-    .description("Discover Waymark Documents")
+    .description("Filter Waymark Documents by metadata and content")
     .option("--scopes <scope...>", "match any scope")
     .option("-k, --kinds <kind...>", "match any kind")
     .option("-t, --tags <tag...>", "match any tag")
@@ -62,16 +63,9 @@ Separate list values with spaces or commas, or repeat the option.
   waymark find --kinds guide reference --tags gameplay abilities --show kind tags`,
     )
     .action(async (options: FindOptions) => {
-      const scopes = options.scopes ?? [];
-      const kinds = options.kinds ?? [];
-      const tags = options.tags ?? [];
-      const requiredTags = options.requireTags ?? [];
       if (
         options.filter !== undefined &&
-        (scopes.length > 0 ||
-          kinds.length > 0 ||
-          tags.length > 0 ||
-          requiredTags.length > 0)
+        (options.scopes || options.kinds || options.tags || options.requireTags)
       ) {
         throw new Error(
           "--filter cannot be combined with --scopes, --kinds, --tags, or --require-tags.",
@@ -84,58 +78,42 @@ Separate list values with spaces or commas, or repeat the option.
       const grep = parseGrepOption("--grep", options.grep);
       const grepInvert = parseGrepOption("--grep-invert", options.grepInvert);
 
-      const loadedConfiguration = await loadConfiguration(process.cwd());
-      if (loadedConfiguration.kind === "invalid") {
-        throwDiagnostics(loadedConfiguration.diagnostics);
-      }
-
-      const { configuration, rootPath } = loadedConfiguration;
-      const metadataCriteria =
+      const loaded = await loadConfiguration(process.cwd());
+      if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
+      const { rootPath, configuration } = loaded;
+      const metadata =
         options.filter === undefined
           ? {
               method: "filter-groups" as const,
-              scopes: parseIdentifierOptions({
-                optionName: "--scopes",
-                values: scopes,
-                declarations: configuration.scopes,
-                declarationName: "scope",
-              }),
-              kinds: parseIdentifierOptions({
-                optionName: "--kinds",
-                values: kinds,
-                declarations: configuration.kinds,
-                declarationName: "kind",
-              }),
-              tags: parseIdentifierOptions({
-                optionName: "--tags",
-                values: tags,
-                declarations: configuration.tags,
-                declarationName: "tag",
-              }),
-              requiredTags: parseIdentifierOptions({
-                optionName: "--require-tags",
-                values: requiredTags,
-                declarations: configuration.tags,
-                declarationName: "tag",
-              }),
+              scopes: parseIdentifierList(
+                "--scopes",
+                options.scopes,
+                configuration,
+              ),
+              kinds: parseIdentifierList(
+                "--kinds",
+                options.kinds,
+                configuration,
+              ),
+              tags: parseIdentifierList("--tags", options.tags, configuration),
+              requiredTags: parseIdentifierList(
+                "--require-tags",
+                options.requireTags,
+                configuration,
+              ),
             }
           : {
               method: "filter-expression" as const,
               expression: options.filter,
             };
-      const documentScan = await scanDocuments({ rootPath, configuration });
-      if (documentScan.kind === "invalid") {
-        throwDiagnostics(documentScan.diagnostics.sort(compareDiagnostics));
-      }
+      const loadedDocuments = await loadDocuments({ rootPath, configuration });
+      if (loadedDocuments.kind === "invalid")
+        throwDiagnostics(loadedDocuments.diagnostics);
 
       const matchingDocuments = filterDocuments({
-        documents: documentScan.documents,
+        documents: loadedDocuments.documents,
         configuration,
-        criteria: {
-          metadata: metadataCriteria,
-          grep,
-          grepInvert,
-        },
+        criteria: { metadata, grep, grepInvert },
       });
 
       if (options.json) {
@@ -328,39 +306,6 @@ function createTreeDirectory(): TreeDirectory {
     directories: new Map(),
     documents: new Map(),
   };
-}
-
-function parseIdentifierOptions({
-  optionName,
-  values,
-  declarations,
-  declarationName,
-}: {
-  optionName: string;
-  values: string[];
-  declarations: Map<string, unknown>;
-  declarationName: "scope" | "kind" | "tag";
-}): Set<string> {
-  const identifiers = new Set<string>();
-  for (const value of values) {
-    for (const identifier of value.split(",")) {
-      if (identifier === "") {
-        throw new Error(`${optionName} contains an empty identifier.`);
-      }
-      if (identifiers.has(identifier)) {
-        throw new Error(
-          `${optionName} contains duplicate identifier "${identifier}".`,
-        );
-      }
-      if (!declarations.has(identifier)) {
-        throw new Error(
-          `${optionName} contains undeclared ${declarationName} "${identifier}".`,
-        );
-      }
-      identifiers.add(identifier);
-    }
-  }
-  return identifiers;
 }
 
 function compareText(left: string, right: string): number {

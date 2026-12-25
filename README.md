@@ -33,6 +33,7 @@ Each document has three searchable metadata dimensions:
   - [`waymark init`](#waymark-init)
     - [Ignoring files and directories](#ignoring-files-and-directories)
   - [`waymark status`](#waymark-status)
+  - [`waymark discover`](#waymark-discover)
   - [`waymark show`](#waymark-show)
   - [`waymark find`](#waymark-find)
   - [`waymark ls`](#waymark-ls)
@@ -41,17 +42,17 @@ Each document has three searchable metadata dimensions:
 
 ## Installation
 
-Install all Waymark skills for your coding agents:
+Install the Waymark skills for your coding agent.
 
 ```sh
 npx skills add ysfaran/waymark --skill "*"
 ```
 
-- `waymark` _(agents can invoke automatically)_ — Discover relevant documents and maintain their metadata.
+- `waymark` _(agents can invoke automatically)_ — Register documents and maintain their metadata.
 - `waymark-setup` _(user-invokable only)_ — Install the Waymark CLI and set it up in a repository.
 - `waymark-retro` _(user-invokable only)_ — Review a completed task's Waymark journey and propose fixes.
 
-To install the CLI manually instead, run the matching command:
+For manual installation, choose the command for your package manager.
 
 ```sh
 pnpm add -D waymark-docs
@@ -62,7 +63,7 @@ npm install --save-dev waymark-docs
 
 ## Quick start
 
-1. Install the skills in the repository you want to set up:
+1. Install the skills in the repository you want to set up.
 
    ```sh
    npx skills add ysfaran/waymark --skill "*"
@@ -70,22 +71,22 @@ npm install --save-dev waymark-docs
 
 2. Ask your coding agent to use `waymark-setup`. This one-time interactive
    setup installs the CLI, configures the repository, registers useful
-   documents and adds an instruction to `AGENTS.md` or an equivalent file to
-   use the `waymark` skill for non-trivial tasks.
-3. Review the generated `waymark.yml` configuration file, then give a fresh
-   agent a non-trivial task and confirm it uses Waymark to discover relevant
-   context before working.
+   documents and updates your agent instructions automatically.
+3. Review the generated `waymark.yml`, then give a fresh agent a non-trivial
+   task. Confirm it follows the guidance from [`waymark discover`](#waymark-discover)
+   and reads the relevant documents before working.
 
 ## Commands
 
-| Command          | Purpose                                                   |
-| ---------------- | --------------------------------------------------------- |
-| `waymark init`   | Create a starter configuration                            |
-| `waymark status` | Validate and summarize the repository                     |
-| `waymark show`   | List declared scopes, kinds and tags                      |
-| `waymark find`   | Find registered documents across the repository           |
-| `waymark ls`     | Audit registered or unregistered documents in a directory |
-| `waymark help`   | Show CLI or command-specific help                         |
+| Command            | Purpose                                          |
+| ------------------ | ------------------------------------------------ |
+| `waymark init`     | Create a starter configuration                   |
+| `waymark status`   | Validate and summarize the repository            |
+| `waymark discover` | Guide agents to relevant Waymark Documents       |
+| `waymark show`     | List declared scopes, kinds and tags             |
+| `waymark find`     | Filter Waymark Documents by metadata and content |
+| `waymark ls`       | List Waymark Documents or Unregistered Documents |
+| `waymark help`     | Show CLI or command-specific help                |
 
 ### `waymark init`
 
@@ -171,9 +172,9 @@ all descendants of those directories.
 
 ### `waymark status`
 
-Validate the Waymark configuration and all discovered Waymark Documents, then
-print the repository root and counts for registered documents, unregistered
-documents, scopes, kinds and tags. Invalid repositories produce diagnostics
+Validate the Waymark Configuration and document metadata across the repository,
+then print the root and counts for Waymark Documents, Unregistered Documents,
+scopes, kinds and tags. Invalid repositories produce diagnostics
 and a non-zero exit code, which makes this command suitable for CI.
 
 ```text
@@ -190,6 +191,13 @@ Validate the repository:
 ```sh
 npx waymark status
 ```
+
+### `waymark discover`
+
+`waymark discover` helps agents find relevant documents one step at a time.
+Waymark decides when to show scopes, offer kinds and tags to narrow a large
+selection, or list file paths and descriptions. The agent chooses what fits
+the task and decides when it has enough context to proceed.
 
 ### `waymark show`
 
@@ -228,13 +236,13 @@ To list tags for `backend`, use `waymark show tags --scopes backend`.
 
 ### `waymark find`
 
-Find registered Waymark Documents across the repository. With no filters,
-`find` returns every registered document in deterministic path order.
+Filter Waymark Documents across the repository. With no filters,
+`find` returns every Waymark Document in deterministic path order.
 
 ```text
 Usage: waymark find [options]
 
-Discover Waymark Documents
+Filter Waymark Documents by metadata and content
 
 Options:
   --scopes <scope...>          match any scope
@@ -325,14 +333,14 @@ and returns an empty result.
 
 ### `waymark ls`
 
-Inventory Markdown and MDX registration within a directory. By default, `ls`
-inspects only the current directory and lists registered Waymark Documents.
+List Waymark Documents or Unregistered Documents in a directory. By default,
+`ls` lists Waymark Documents directly inside the current directory.
 Paths are returned relative to the repository root in deterministic order.
 
 ```text
 Usage: waymark ls [options] [directory]
 
-Inventory document registration in a directory
+List Waymark Documents or Unregistered Documents
 
 Arguments:
   directory           directory to inspect (defaults to the current directory)
@@ -343,7 +351,7 @@ Options:
   -h, --help          display help for command
 ```
 
-List registered documents directly inside `docs`:
+List Waymark Documents directly inside `docs`:
 
 ```sh
 npx waymark ls docs
