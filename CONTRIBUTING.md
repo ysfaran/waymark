@@ -17,11 +17,7 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Optionally, install or refresh the repository's agent skills:
-
-```sh
-pnpm skills:refresh
-```
+Optionally, run `pnpm skills:install` to install the repository's agent skills.
 
 Run the CLI directly from TypeScript during development:
 

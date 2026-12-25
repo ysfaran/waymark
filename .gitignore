@@ -6,7 +6,6 @@ dist/
 *.tsbuildinfo
 .DS_Store
 
-# pnpm skills:install generated files
-CLAUDE.md
+# Generated agent skills
 .agents/skills
 .claude/skills
