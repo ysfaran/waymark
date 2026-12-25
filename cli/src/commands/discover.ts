@@ -1,13 +1,22 @@
 import { Command } from "commander";
 
-import {
-  selectDocuments,
-  type MetadataOptions,
-  type DocumentSelection,
-} from "./selection.js";
-import { renderVocabulary } from "./vocabulary.js";
+import { loadConfiguration } from "../configuration/index.js";
+import { throwDiagnostics } from "../diagnostics.js";
+import { selectDocuments, type DocumentSelection } from "../documents/index.js";
+import { parseIdentifierList, renderVocabulary } from "./vocabulary.js";
 
-type DiscoverOptions = MetadataOptions & { all?: boolean };
+type DiscoverOptions = {
+  all?: boolean;
+  scopes?: string[];
+  kinds?: string[];
+  tags?: string[];
+};
+
+type DiscoverySelection = {
+  all: boolean;
+  scopes: Set<string>;
+  hasKindOrTag: boolean;
+};
 
 const fallback =
   "If no descriptions fit your task or the documents leave a question unanswered, try waymark find --grep '<task terms>' across the repository.\n";
@@ -35,33 +44,60 @@ Each supplied option group must match.
         throw new Error("--all cannot be combined with --scopes.");
       }
 
-      const selection = await selectDocuments(options);
-      process.stdout.write(renderDiscovery(selection, options));
+      const loaded = await loadConfiguration(process.cwd());
+      if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
+      const { rootPath, configuration } = loaded;
+      const scopes = parseIdentifierList(
+        "--scopes",
+        options.scopes,
+        configuration,
+      );
+      const selection = await selectDocuments({
+        rootPath,
+        configuration,
+        criteria: {
+          metadata: {
+            method: "filter-groups",
+            scopes,
+            kinds: parseIdentifierList("--kinds", options.kinds, configuration),
+            tags: parseIdentifierList("--tags", options.tags, configuration),
+            requiredTags: new Set(),
+          },
+        },
+      });
+      process.stdout.write(
+        renderDiscovery(selection, {
+          all: options.all === true,
+          scopes,
+          hasKindOrTag:
+            options.kinds !== undefined || options.tags !== undefined,
+        }),
+      );
     });
 }
 
 function renderDiscovery(
   selection: DocumentSelection,
-  options: DiscoverOptions,
+  discovery: DiscoverySelection,
 ): string {
   const { documents, scopeUsageCounts } = selection.documentScan;
   const exampleScope = [...scopeUsageCounts].find(
     ([, count]) => count > 0,
   )?.[0];
   const bare =
-    !options.all && !options.scopes && !options.kinds && !options.tags;
+    !discovery.all && discovery.scopes.size === 0 && !discovery.hasKindOrTag;
   let output: string;
   if (bare && exampleScope) {
     output =
-      renderVocabulary(selection, ["scopes"], { usedOnly: true }) +
+      renderVocabulary({ selection, categories: ["scopes"] }) +
       "\nChoose one or more scopes that fit your task. For example, run\n" +
       `  waymark discover --scopes ${exampleScope}\n`;
   } else {
-    output = renderMatches(selection, options);
+    output = renderMatches(selection, discovery);
   }
 
   const unscoped =
-    exampleScope && (bare || options.scopes)
+    exampleScope && (bare || discovery.scopes.size > 0)
       ? documents.filter((document) => document.scopes.length === 0).length
       : 0;
   if (unscoped > 0) {
@@ -75,9 +111,9 @@ function renderDiscovery(
 
 function renderMatches(
   selection: DocumentSelection,
-  options: DiscoverOptions,
+  { scopes, all, hasKindOrTag }: DiscoverySelection,
 ): string {
-  const { matchingDocuments, documentScan, selectedScopes } = selection;
+  const { matchingDocuments, documentScan } = selection;
   const first = matchingDocuments[0];
   if (!first) {
     return documentScan.documents.length > 0
@@ -85,7 +121,7 @@ function renderMatches(
       : "No matching Waymark Documents.\n";
   }
 
-  if (matchingDocuments.length <= 5 || options.kinds || options.tags) {
+  if (matchingDocuments.length <= 5 || hasKindOrTag) {
     const files = matchingDocuments
       .map(
         ({ path, description }) =>
@@ -101,17 +137,17 @@ function renderMatches(
   const hasTags = matchingDocuments.some(
     (document) => document.tags.length > 0,
   );
-  const vocabulary = renderVocabulary(
+  const vocabulary = renderVocabulary({
     selection,
-    hasTags ? ["kinds", "tags"] : ["kinds"],
-    { usedOnly: true },
-  );
+    categories: hasTags ? ["kinds", "tags"] : ["kinds"],
+  });
   const filters = hasTags ? "--kinds, --tags, or both" : "--kinds";
-  const scopeArgs = options.scopes
-    ? ` --scopes ${selectedScopes.join(" ")}`
-    : options.all
-      ? " --all"
-      : "";
+  const scopeArgs =
+    scopes.size > 0
+      ? ` --scopes ${[...scopes].join(" ")}`
+      : all
+        ? " --all"
+        : "";
   return (
     vocabulary +
     `\nChoose ${filters} to list matching files. For example, run\n` +

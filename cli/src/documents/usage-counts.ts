@@ -1,33 +1,32 @@
-type DocumentMetadata = {
-  kind: string;
-  tags: string[];
-};
+import type { DocumentSelection } from "./selection.js";
 
 type DocumentMetadataUsageCounts = {
+  scopeUsageCounts: Map<string, number>;
   kindUsageCounts: Map<string, number>;
   tagUsageCounts: Map<string, number>;
 };
 
 export function countDocumentMetadataUsage({
-  documents,
-  declaredKinds,
-  declaredTags,
-}: {
-  documents: DocumentMetadata[];
-  declaredKinds: Map<string, unknown>;
-  declaredTags: Map<string, unknown>;
-}): DocumentMetadataUsageCounts {
-  const kindUsageCounts = createUsageCounts(declaredKinds);
-  const tagUsageCounts = createUsageCounts(declaredTags);
+  configuration,
+  documentScan,
+  matchingDocuments,
+}: DocumentSelection): DocumentMetadataUsageCounts {
+  if (matchingDocuments.length === documentScan.documents.length) {
+    return documentScan;
+  }
+  // Scope counts always cover the repository, even for a scoped selection.
+  const { scopeUsageCounts } = documentScan;
+  const kindUsageCounts = createUsageCounts(configuration.kinds);
+  const tagUsageCounts = createUsageCounts(configuration.tags);
 
-  for (const document of documents) {
+  for (const document of matchingDocuments) {
     incrementUsageCount(kindUsageCounts, document.kind);
     for (const tag of document.tags) {
       incrementUsageCount(tagUsageCounts, tag);
     }
   }
 
-  return { kindUsageCounts, tagUsageCounts };
+  return { scopeUsageCounts, kindUsageCounts, tagUsageCounts };
 }
 
 export function createUsageCounts(

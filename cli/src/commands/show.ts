@@ -1,7 +1,9 @@
 import { Argument, Command } from "commander";
 
-import { selectDocuments } from "./selection.js";
-import { renderVocabulary } from "./vocabulary.js";
+import { loadConfiguration } from "../configuration/index.js";
+import { throwDiagnostics } from "../diagnostics.js";
+import { selectDocuments } from "../documents/index.js";
+import { parseIdentifierList, renderVocabulary } from "./vocabulary.js";
 
 const showCategories = ["scopes", "kinds", "tags"] as const;
 
@@ -30,9 +32,35 @@ Put the category before --scopes. Each value after --scopes names a scope.
     )
     .action(
       async (category: ShowCategory | undefined, options: ShowOptions) => {
-        const selection = await selectDocuments(options);
+        const loaded = await loadConfiguration(process.cwd());
+        if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
+        const { rootPath, configuration } = loaded;
+        const scopes = parseIdentifierList(
+          "--scopes",
+          options.scopes,
+          configuration,
+        );
+        const selection = await selectDocuments({
+          rootPath,
+          configuration,
+          criteria: {
+            metadata: {
+              method: "filter-groups",
+              scopes,
+              kinds: new Set(),
+              tags: new Set(),
+              requiredTags: new Set(),
+            },
+          },
+        });
         const categories = category ? [category] : showCategories;
-        process.stdout.write(renderVocabulary(selection, categories));
+        process.stdout.write(
+          renderVocabulary({
+            selection,
+            categories,
+            usedOnly: scopes.size > 0 ? ["kinds", "tags"] : [],
+          }),
+        );
       },
     );
 }

@@ -1,9 +1,14 @@
 import { Command } from "commander";
 
-import type { WaymarkDocument } from "../documents/index.js";
-import { selectDocuments, type MetadataOptions } from "./selection.js";
+import { loadConfiguration } from "../configuration/index.js";
+import { throwDiagnostics } from "../diagnostics.js";
+import { selectDocuments, type WaymarkDocument } from "../documents/index.js";
+import { parseIdentifierList } from "./vocabulary.js";
 
-type FindOptions = MetadataOptions & {
+type FindOptions = {
+  scopes?: string[];
+  kinds?: string[];
+  tags?: string[];
   requireTags?: string[];
   filter?: string;
   grep?: string;
@@ -69,10 +74,38 @@ Separate list values with spaces or commas, or repeat the option.
       const grep = parseGrepOption("--grep", options.grep);
       const grepInvert = parseGrepOption("--grep-invert", options.grepInvert);
 
+      const loaded = await loadConfiguration(process.cwd());
+      if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
+      const { rootPath, configuration } = loaded;
+      const metadata =
+        options.filter === undefined
+          ? {
+              method: "filter-groups" as const,
+              scopes: parseIdentifierList(
+                "--scopes",
+                options.scopes,
+                configuration,
+              ),
+              kinds: parseIdentifierList(
+                "--kinds",
+                options.kinds,
+                configuration,
+              ),
+              tags: parseIdentifierList("--tags", options.tags, configuration),
+              requiredTags: parseIdentifierList(
+                "--require-tags",
+                options.requireTags,
+                configuration,
+              ),
+            }
+          : {
+              method: "filter-expression" as const,
+              expression: options.filter,
+            };
       const { matchingDocuments } = await selectDocuments({
-        ...options,
-        grep,
-        grepInvert,
+        rootPath,
+        configuration,
+        criteria: { metadata, grep, grepInvert },
       });
 
       if (options.json) {

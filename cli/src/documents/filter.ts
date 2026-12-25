@@ -20,7 +20,7 @@ type MetadataCriteria =
       expression: string;
     };
 
-type DocumentCriteria = {
+export type DocumentCriteria = {
   metadata: MetadataCriteria;
   grep?: RegExp;
   grepInvert?: RegExp;
