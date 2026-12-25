@@ -12,7 +12,7 @@ approval for the proposed vocabulary, configuration, dependency, and agent
 instruction before editing. Ask again only if later inspection reveals a materially
 different choice.
 
-1. Detect the active package manager and whether [`waymark-docs`](https://www.npmjs.com/package/waymark-docs) is a local development dependency. If installed, check `waymark discover --help` with the package manager's local runner. Include an upgrade in the setup preview if the installed CLI lacks `discover`. Inspect the workspace shape, existing Waymark configuration, `.gitignore`, and `AGENTS.md`, `CLAUDE.md`, or equivalent agent instructions.
+1. Detect the active package manager and whether [`waymark-docs`](https://www.npmjs.com/package/waymark-docs) is a local development dependency. Inspect the workspace shape, existing Waymark configuration, `.gitignore`, and `AGENTS.md`, `CLAUDE.md`, or equivalent agent instructions.
 2. Inventory every non-ignored Markdown and MDX file in the repository. Group the results by root file and documentation area, with counts, and distinguish generated, vendored, or irrelevant files. Classify the repository as single-project or monorepo and propose a small initial vocabulary grounded in the inventory. Scopes are stable repository areas; kinds are reasons agents read documents. For a monorepo, prefer meaningful area scopes and `require-scopes: true`. For a single project, keep `require-scopes: false` unless scopes materially improve selection. Defer tags until document review.
 3. For a large inventory, when subagents are available, delegate read-only review by coherent documentation area or candidate scope. Have each report the files reviewed, suggested scopes, kinds, tags, exclusions, and ambiguities. Reconcile the reports yourself before presenting anything: choose the final vocabulary and remove conflicting, overlapping, or duplicate suggestions. Subagents do not edit the repository.
 4. Make the first approval checkpoint a compact **Waymark setup preview** in this order:
@@ -29,7 +29,7 @@ different choice.
 
    Keep this preview easy to scan. Show actual names and counts; avoid hidden technical details, speculative tags, and path-by-path registration proposals.
 
-5. Apply the approved dependency changes. Use the package manager's local runner for every Waymark command. Verify that `waymark discover --help` displays discovery options before updating the approved agent-instruction file. Adapt the following block to the verified runner, replacing both occurrences of `pnpm exec` as needed.
+5. After approval, install the dependency if absent. Use the package manager's local runner for every Waymark command. Add the following block to the approved agent-instruction file, adapting `pnpm exec` to the repository's package manager.
 
    ```md
    ## Context Discovery
