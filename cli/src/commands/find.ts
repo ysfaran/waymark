@@ -2,8 +2,12 @@ import { Command } from "commander";
 
 import { loadConfiguration } from "../configuration/index.js";
 import { throwDiagnostics } from "../diagnostics.js";
-import { selectDocuments, type WaymarkDocument } from "../documents/index.js";
-import { parseIdentifierList } from "./vocabulary.js";
+import {
+  filterDocuments,
+  loadDocuments,
+  type WaymarkDocument,
+} from "../documents/index.js";
+import { parseIdentifierList } from "../vocabulary.js";
 
 type FindOptions = {
   scopes?: string[];
@@ -32,7 +36,7 @@ type ProjectedDocument = {
 
 export function createFindCommand(): Command {
   return new Command("find")
-    .description("Discover Waymark Documents")
+    .description("Filter Waymark Documents by metadata and content")
     .option("--scopes <scope...>", "match any scope")
     .option("-k, --kinds <kind...>", "match any kind")
     .option("-t, --tags <tag...>", "match any tag")
@@ -102,8 +106,12 @@ Separate list values with spaces or commas, or repeat the option.
               method: "filter-expression" as const,
               expression: options.filter,
             };
-      const { matchingDocuments } = await selectDocuments({
-        rootPath,
+      const loadedDocuments = await loadDocuments({ rootPath, configuration });
+      if (loadedDocuments.kind === "invalid")
+        throwDiagnostics(loadedDocuments.diagnostics);
+
+      const matchingDocuments = filterDocuments({
+        documents: loadedDocuments.documents,
         configuration,
         criteria: { metadata, grep, grepInvert },
       });

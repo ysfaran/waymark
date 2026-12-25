@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
 integrationTest(
-  "status discovers a waymark.yml root and summarizes a valid repository",
+  "status locates a waymark.yml root and summarizes a valid repository",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     const nestedPath = join(repositoryPath, "packages", "example");
     await mkdir(nestedPath, { recursive: true });
@@ -100,7 +100,7 @@ integrationTest(
 );
 
 integrationTest(
-  "status stops before document scanning when configuration is invalid",
+  "status stops before document loading when configuration is invalid",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
@@ -136,7 +136,7 @@ integrationTest(
 );
 
 integrationTest(
-  "status scans Markdown and MDX while honoring every ignore boundary",
+  "status loads Markdown and MDX while honoring every ignore boundary",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await mkdir(join(repositoryPath, "docs"), { recursive: true });
     await mkdir(join(repositoryPath, "ignored"), { recursive: true });
@@ -324,7 +324,7 @@ integrationTest(
 );
 
 integrationTest(
-  "status validates flat and namespaced Document Scopes and enforces require-scopes only for registrations",
+  "status validates flat and namespaced Document Scopes and enforces require-scopes only for Waymark Documents",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
@@ -737,7 +737,7 @@ integrationTest(
 );
 
 integrationTest(
-  "status treats gitignored and configured-ignore directories as outside the scan scope",
+  "status skips directories excluded by Git or Waymark ignore rules",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     const ignoredPath = join(repositoryPath, "ignored");
     const configuredIgnorePath = join(repositoryPath, "configured-ignore");

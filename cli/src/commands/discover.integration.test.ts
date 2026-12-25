@@ -190,6 +190,23 @@ integrationTest(
 );
 
 integrationTest(
+  "discover offers one way to broaden an empty selection in a mixed repository",
+  async ({ temporaryRepositoryPath: root }) => {
+    await configure(root);
+    await addGuide(root, "general");
+    await addGuide(root, "scoped", ["payments"]);
+
+    const empty = discover(root, "--scopes", "support");
+    expect(empty).toContain("No matching Waymark Documents");
+    expect(empty).toContain("To include 1 unscoped document");
+    expect(empty.match(/waymark discover --all/g)).toHaveLength(1);
+    const files = followExample(root, empty);
+    expect(files).toContain("general.md");
+    expect(files).toContain("scoped.md");
+  },
+);
+
+integrationTest(
   "discover rejects conflicting options and invalid identifiers",
   async ({ temporaryRepositoryPath: root }) => {
     await configure(root);

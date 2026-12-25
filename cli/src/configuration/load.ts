@@ -5,7 +5,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 
 import { compareDiagnostics } from "../diagnostics.js";
-import { pathExists } from "../filesystem.js";
+import { pathExists } from "../utils/filesystem.js";
 
 export const defaultConfigFileName = "waymark.yml";
 export const allowedConfigFileNames = [

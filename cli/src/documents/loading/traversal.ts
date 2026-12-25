@@ -2,7 +2,7 @@ import { join, relative, resolve, sep } from "node:path";
 
 import { fdir } from "fdir";
 
-import { allowedConfigFileNames } from "../configuration/index.js";
+import { allowedConfigFileNames } from "../../configuration/index.js";
 import {
   createGitIgnore,
   createIgnoreMatcher,
@@ -18,7 +18,7 @@ function isCandidate(path: string): boolean {
   );
 }
 
-export async function discoverPaths({
+export async function collectCandidatePaths({
   rootPath,
   scope,
   ignorePatterns,
@@ -67,7 +67,7 @@ export async function discoverPaths({
   }
 
   // fdir runs filters inside filesystem callbacks. Propagate ignore-file
-  // errors through the scan promise instead of throwing from a callback.
+  // errors through the traversal promise instead of throwing from a callback.
   let readError: unknown;
   function skip(path: string, directory: boolean) {
     if (readError) return true;

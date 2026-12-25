@@ -2,8 +2,12 @@ import { Argument, Command } from "commander";
 
 import { loadConfiguration } from "../configuration/index.js";
 import { throwDiagnostics } from "../diagnostics.js";
-import { selectDocuments } from "../documents/index.js";
-import { parseIdentifierList, renderVocabulary } from "./vocabulary.js";
+import {
+  countVocabularyUsage,
+  filterDocuments,
+  loadDocuments,
+} from "../documents/index.js";
+import { parseIdentifierList, renderVocabulary } from "../vocabulary.js";
 
 const showCategories = ["scopes", "kinds", "tags"] as const;
 
@@ -40,27 +44,45 @@ Put the category before --scopes. Each value after --scopes names a scope.
           options.scopes,
           configuration,
         );
-        const selection = await selectDocuments({
+        const loadedDocuments = await loadDocuments({
           rootPath,
           configuration,
-          criteria: {
-            metadata: {
-              method: "filter-groups",
-              scopes,
-              kinds: new Set(),
-              tags: new Set(),
-              requiredTags: new Set(),
-            },
-          },
         });
+        if (loadedDocuments.kind === "invalid")
+          throwDiagnostics(loadedDocuments.diagnostics);
+
+        const { documents } = loadedDocuments;
+        const matchingDocuments =
+          scopes.size === 0 || category === "scopes"
+            ? documents
+            : filterDocuments({
+                documents,
+                configuration,
+                criteria: {
+                  metadata: {
+                    method: "filter-groups",
+                    scopes,
+                    kinds: new Set(),
+                    tags: new Set(),
+                    requiredTags: new Set(),
+                  },
+                },
+              });
         const categories = category ? [category] : showCategories;
-        process.stdout.write(
-          renderVocabulary({
-            selection,
-            categories,
-            usedOnly: scopes.size > 0 ? ["kinds", "tags"] : [],
-          }),
-        );
+        for (const name of categories) {
+          const counts = countVocabularyUsage(
+            name === "scopes" ? documents : matchingDocuments,
+            name,
+          );
+          process.stdout.write(
+            renderVocabulary({
+              configuration,
+              category: name,
+              counts,
+              usedOnly: scopes.size > 0 && name !== "scopes",
+            }),
+          );
+        }
       },
     );
 }

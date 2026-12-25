@@ -1,5 +1,5 @@
 import type { Configuration } from "../configuration/index.js";
-import type { WaymarkDocument } from "./scan.js";
+import type { WaymarkDocument } from "./loading/load.js";
 
 type FilterableDocument = {
   scopes: string[];

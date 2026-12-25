@@ -1,21 +1,23 @@
 import { Command } from "commander";
 
-import { loadConfiguration } from "../configuration/index.js";
+import {
+  loadConfiguration,
+  type Configuration,
+} from "../configuration/index.js";
 import { throwDiagnostics } from "../diagnostics.js";
-import { selectDocuments, type DocumentSelection } from "../documents/index.js";
-import { parseIdentifierList, renderVocabulary } from "./vocabulary.js";
+import {
+  determineDiscoveryStep,
+  loadDocuments,
+  type DiscoveryScope,
+  type DiscoveryStep,
+} from "../documents/index.js";
+import { parseIdentifierList, renderVocabulary } from "../vocabulary.js";
 
 type DiscoverOptions = {
   all?: boolean;
   scopes?: string[];
   kinds?: string[];
   tags?: string[];
-};
-
-type DiscoverySelection = {
-  all: boolean;
-  scopes: Set<string>;
-  hasKindOrTag: boolean;
 };
 
 const fallback =
@@ -52,105 +54,102 @@ Each supplied option group must match.
         options.scopes,
         configuration,
       );
-      const selection = await selectDocuments({
-        rootPath,
+      const kinds = parseIdentifierList(
+        "--kinds",
+        options.kinds,
         configuration,
-        criteria: {
-          metadata: {
-            method: "filter-groups",
-            scopes,
-            kinds: parseIdentifierList("--kinds", options.kinds, configuration),
-            tags: parseIdentifierList("--tags", options.tags, configuration),
-            requiredTags: new Set(),
-          },
-        },
-      });
-      process.stdout.write(
-        renderDiscovery(selection, {
-          all: options.all === true,
-          scopes,
-          hasKindOrTag:
-            options.kinds !== undefined || options.tags !== undefined,
-        }),
       );
+      const tags = parseIdentifierList("--tags", options.tags, configuration);
+      const loadedDocuments = await loadDocuments({ rootPath, configuration });
+      if (loadedDocuments.kind === "invalid")
+        throwDiagnostics(loadedDocuments.diagnostics);
+
+      let scopeSelection: DiscoveryScope = "automatic";
+      let scopeArgs = "";
+      if (options.all) {
+        scopeSelection = "repository";
+        scopeArgs = " --all";
+      } else if (scopes.size > 0) {
+        scopeSelection = scopes;
+        scopeArgs = ` --scopes ${[...scopes].join(" ")}`;
+      }
+
+      const step = determineDiscoveryStep({
+        documents: loadedDocuments.documents,
+        configuration,
+        scopeSelection,
+        kinds,
+        tags,
+      });
+      let output = renderDiscoveryStep(step, configuration, scopeArgs);
+      const { unscopedCountForHint } = step;
+      if (unscopedCountForHint > 0) {
+        const noun = unscopedCountForHint === 1 ? "document" : "documents";
+        output += `\nTo include ${unscopedCountForHint} unscoped ${noun}, run\n  waymark discover --all\n`;
+      } else if (step.kind === "no-matches" && step.canBroaden) {
+        output += "  waymark discover --all\n";
+      }
+      process.stdout.write(output + "\n" + fallback);
     });
 }
 
-function renderDiscovery(
-  selection: DocumentSelection,
-  discovery: DiscoverySelection,
+function renderDiscoveryStep(
+  step: DiscoveryStep,
+  configuration: Configuration,
+  scopeArgs: string,
 ): string {
-  const { documents, scopeUsageCounts } = selection.documentScan;
-  const exampleScope = [...scopeUsageCounts].find(
-    ([, count]) => count > 0,
-  )?.[0];
-  const bare =
-    !discovery.all && discovery.scopes.size === 0 && !discovery.hasKindOrTag;
-  let output: string;
-  if (bare && exampleScope) {
-    output =
-      renderVocabulary({ selection, categories: ["scopes"] }) +
-      "\nChoose one or more scopes that fit your task. For example, run\n" +
-      `  waymark discover --scopes ${exampleScope}\n`;
-  } else {
-    output = renderMatches(selection, discovery);
+  switch (step.kind) {
+    case "choose-scopes": {
+      const exampleScope = [...configuration.scopes.keys()].find((scope) =>
+        step.scopes.has(scope),
+      );
+      return (
+        renderVocabulary({
+          configuration,
+          category: "scopes",
+          counts: step.scopes,
+        }) +
+        "\nChoose one or more scopes that fit your task. For example, run\n" +
+        `  waymark discover --scopes ${exampleScope}\n`
+      );
+    }
+    case "narrow-results": {
+      const [exampleKind] = step.kinds.keys();
+      let vocabulary = renderVocabulary({
+        configuration,
+        category: "kinds",
+        counts: step.kinds,
+      });
+      const hasTags = step.tags.size > 0;
+      if (hasTags) {
+        vocabulary += renderVocabulary({
+          configuration,
+          category: "tags",
+          counts: step.tags,
+        });
+      }
+      const filters = hasTags ? "--kinds, --tags, or both" : "--kinds";
+      return (
+        vocabulary +
+        `\nChoose ${filters} to list matching files. For example, run\n` +
+        `  waymark discover${scopeArgs} --kinds ${exampleKind}\n`
+      );
+    }
+    case "read-documents": {
+      const files = step.documents
+        .map(
+          ({ path, description }) =>
+            `${path} — ${description.replaceAll(/\s+/g, " ").trim()}`,
+        )
+        .join("\n");
+      return (
+        files +
+        "\n\nRead the relevant files and proceed if they cover your task.\n"
+      );
+    }
+    case "no-matches":
+      return step.canBroaden
+        ? "No matching Waymark Documents. Broaden the selection by removing filters.\n"
+        : "No matching Waymark Documents.\n";
   }
-
-  const unscoped =
-    exampleScope && (bare || discovery.scopes.size > 0)
-      ? documents.filter((document) => document.scopes.length === 0).length
-      : 0;
-  if (unscoped > 0) {
-    const noun = unscoped === 1 ? "document" : "documents";
-    output += `\nTo include ${unscoped} unscoped ${noun}, run\n  waymark discover --all\n`;
-  } else if (documents.length > 0 && selection.matchingDocuments.length === 0) {
-    output += "  waymark discover --all\n";
-  }
-  return output + "\n" + fallback;
-}
-
-function renderMatches(
-  selection: DocumentSelection,
-  { scopes, all, hasKindOrTag }: DiscoverySelection,
-): string {
-  const { matchingDocuments, documentScan } = selection;
-  const first = matchingDocuments[0];
-  if (!first) {
-    return documentScan.documents.length > 0
-      ? "No matching Waymark Documents. Broaden the selection by removing filters.\n"
-      : "No matching Waymark Documents.\n";
-  }
-
-  if (matchingDocuments.length <= 5 || hasKindOrTag) {
-    const files = matchingDocuments
-      .map(
-        ({ path, description }) =>
-          `${path} — ${description.replaceAll(/\s+/g, " ").trim()}`,
-      )
-      .join("\n");
-    return (
-      files +
-      "\n\nRead the relevant files and proceed if they cover your task.\n"
-    );
-  }
-
-  const hasTags = matchingDocuments.some(
-    (document) => document.tags.length > 0,
-  );
-  const vocabulary = renderVocabulary({
-    selection,
-    categories: hasTags ? ["kinds", "tags"] : ["kinds"],
-  });
-  const filters = hasTags ? "--kinds, --tags, or both" : "--kinds";
-  const scopeArgs =
-    scopes.size > 0
-      ? ` --scopes ${[...scopes].join(" ")}`
-      : all
-        ? " --all"
-        : "";
-  return (
-    vocabulary +
-    `\nChoose ${filters} to list matching files. For example, run\n` +
-    `  waymark discover${scopeArgs} --kinds ${first.kind}\n`
-  );
 }

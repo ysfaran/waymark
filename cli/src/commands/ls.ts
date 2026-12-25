@@ -4,7 +4,7 @@ import { Command } from "commander";
 
 import { loadConfiguration } from "../configuration/index.js";
 import { throwDiagnostics } from "../diagnostics.js";
-import { scanDocuments } from "../documents/index.js";
+import { loadDocuments } from "../documents/index.js";
 
 type LsOptions = {
   recursive?: boolean;
@@ -13,7 +13,7 @@ type LsOptions = {
 
 export function createLsCommand(): Command {
   return new Command("ls")
-    .description("Inventory document registration in a directory")
+    .description("List Waymark Documents or Unregistered Documents")
     .argument(
       "[directory]",
       "directory to inspect (defaults to the current directory)",
@@ -27,7 +27,7 @@ export function createLsCommand(): Command {
       }
 
       const rootPath = loadedConfiguration.rootPath;
-      const documentScan = await scanDocuments({
+      const loadedDocuments = await loadDocuments({
         rootPath,
         configuration: loadedConfiguration.configuration,
         scope: {
@@ -35,13 +35,13 @@ export function createLsCommand(): Command {
           recursive: options.recursive === true,
         },
       });
-      if (documentScan.kind === "invalid") {
-        throwDiagnostics(documentScan.diagnostics);
+      if (loadedDocuments.kind === "invalid") {
+        throwDiagnostics(loadedDocuments.diagnostics);
       }
 
       const paths = options.unregistered
-        ? documentScan.unregisteredDocuments
-        : documentScan.documents.map((document) => document.path);
+        ? loadedDocuments.unregisteredDocuments
+        : loadedDocuments.documents.map((document) => document.path);
       const output = paths.join("\n");
       if (output !== "") process.stdout.write(`${output}\n`);
     });

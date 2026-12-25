@@ -78,15 +78,15 @@ npm install --save-dev waymark-docs
 
 ## Commands
 
-| Command            | Purpose                                                   |
-| ------------------ | --------------------------------------------------------- |
-| `waymark init`     | Create a starter configuration                            |
-| `waymark status`   | Validate and summarize the repository                     |
-| `waymark discover` | Guide agents to relevant Waymark Documents                |
-| `waymark show`     | List declared scopes, kinds and tags                      |
-| `waymark find`     | Find registered documents across the repository           |
-| `waymark ls`       | Audit registered or unregistered documents in a directory |
-| `waymark help`     | Show CLI or command-specific help                         |
+| Command            | Purpose                                          |
+| ------------------ | ------------------------------------------------ |
+| `waymark init`     | Create a starter configuration                   |
+| `waymark status`   | Validate and summarize the repository            |
+| `waymark discover` | Guide agents to relevant Waymark Documents       |
+| `waymark show`     | List declared scopes, kinds and tags             |
+| `waymark find`     | Filter Waymark Documents by metadata and content |
+| `waymark ls`       | List Waymark Documents or Unregistered Documents |
+| `waymark help`     | Show CLI or command-specific help                |
 
 ### `waymark init`
 
@@ -172,9 +172,9 @@ all descendants of those directories.
 
 ### `waymark status`
 
-Validate the Waymark configuration and all discovered Waymark Documents, then
-print the repository root and counts for registered documents, unregistered
-documents, scopes, kinds and tags. Invalid repositories produce diagnostics
+Validate the Waymark Configuration and document metadata across the repository,
+then print the root and counts for Waymark Documents, Unregistered Documents,
+scopes, kinds and tags. Invalid repositories produce diagnostics
 and a non-zero exit code, which makes this command suitable for CI.
 
 ```text
@@ -236,13 +236,13 @@ To list tags for `backend`, use `waymark show tags --scopes backend`.
 
 ### `waymark find`
 
-Find registered Waymark Documents across the repository. With no filters,
-`find` returns every registered document in deterministic path order.
+Filter Waymark Documents across the repository. With no filters,
+`find` returns every Waymark Document in deterministic path order.
 
 ```text
 Usage: waymark find [options]
 
-Discover Waymark Documents
+Filter Waymark Documents by metadata and content
 
 Options:
   --scopes <scope...>          match any scope
@@ -333,14 +333,14 @@ and returns an empty result.
 
 ### `waymark ls`
 
-Inventory Markdown and MDX registration within a directory. By default, `ls`
-inspects only the current directory and lists registered Waymark Documents.
+List Waymark Documents or Unregistered Documents in a directory. By default,
+`ls` lists Waymark Documents directly inside the current directory.
 Paths are returned relative to the repository root in deterministic order.
 
 ```text
 Usage: waymark ls [options] [directory]
 
-Inventory document registration in a directory
+List Waymark Documents or Unregistered Documents
 
 Arguments:
   directory           directory to inspect (defaults to the current directory)
@@ -351,7 +351,7 @@ Options:
   -h, --help          display help for command
 ```
 
-List registered documents directly inside `docs`:
+List Waymark Documents directly inside `docs`:
 
 ```sh
 npx waymark ls docs

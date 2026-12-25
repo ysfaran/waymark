@@ -12,7 +12,7 @@ import { createStatusCommand } from "./commands/status.js";
 
 const program = new Command()
   .name("waymark")
-  .description("Discover repository documentation deterministically")
+  .description("Help coding agents find repository documentation")
   .version(packageJson.version)
   .exitOverride();
 

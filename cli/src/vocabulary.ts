@@ -1,8 +1,4 @@
-import type { Configuration } from "../configuration/index.js";
-import {
-  countDocumentMetadataUsage,
-  type DocumentSelection,
-} from "../documents/index.js";
+import type { Configuration } from "./configuration/index.js";
 
 const headings = { scopes: "Scopes", kinds: "Kinds", tags: "Tags" };
 
@@ -44,37 +40,27 @@ export function parseIdentifierList(
 type Category = keyof typeof headings;
 
 export function renderVocabulary({
-  selection,
-  categories,
-  usedOnly = categories,
+  configuration,
+  category,
+  counts,
+  usedOnly = true,
 }: {
-  selection: DocumentSelection;
-  categories: readonly Category[];
-  usedOnly?: readonly Category[];
+  configuration: Configuration;
+  category: Category;
+  counts: Map<string, number>;
+  usedOnly?: boolean;
 }): string {
-  const { scopeUsageCounts, kindUsageCounts, tagUsageCounts } =
-    countDocumentMetadataUsage(selection);
-  const counts = {
-    scopes: scopeUsageCounts,
-    kinds: kindUsageCounts,
-    tags: tagUsageCounts,
-  };
-
-  let output = "";
-  for (const category of categories) {
-    const hideUnused = usedOnly.includes(category);
-    const values = selection.configuration[category];
-    output += `${headings[category]}:\n`;
-    const entries = [...values].sort(([left], [right]) =>
-      left < right ? -1 : left > right ? 1 : 0,
-    );
-    for (const [identifier, value] of entries) {
-      const count = counts[category].get(identifier) ?? 0;
-      if (hideUnused && count === 0) continue;
-      const noun = count === 1 ? "document" : "documents";
-      const description = value.description.replaceAll(/\s+/g, " ").trim();
-      output += `  ${identifier} — ${description} (${count} ${noun})\n`;
-    }
+  const values = configuration[category];
+  let output = `${headings[category]}:\n`;
+  const entries = [...values].sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+  for (const [identifier, value] of entries) {
+    const count = counts.get(identifier) ?? 0;
+    if (usedOnly && count === 0) continue;
+    const noun = count === 1 ? "document" : "documents";
+    const description = value.description.replaceAll(/\s+/g, " ").trim();
+    output += `  ${identifier} — ${description} (${count} ${noun})\n`;
   }
   return output;
 }

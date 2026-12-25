@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
 integrationTest.skipIf(process.platform === "win32")(
-  "ls rejects a literal backslash in a POSIX scan path before reading the wrong directory",
+  "ls rejects a literal backslash in a POSIX directory path before reading the wrong directory",
   async ({ temporaryRepositoryPath: root }) => {
     const directory = "docs\\manual";
     await mkdir(join(root, directory));
@@ -230,7 +230,7 @@ integrationTest(
 );
 
 integrationTest(
-  "ls validates attempted registrations only within the selected scope",
+  "ls validates Waymark Metadata only within the selected directory",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await mkdir(join(repositoryPath, "docs"));
     await mkdir(join(repositoryPath, "elsewhere"));
@@ -288,7 +288,7 @@ integrationTest(
 );
 
 integrationTest(
-  "recursive inventory honors configured ignore patterns and deterministic paths",
+  "recursive ls honors configured ignore patterns and deterministic paths",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await mkdir(join(repositoryPath, "docs", "nested"), { recursive: true });
     await mkdir(join(repositoryPath, "docs", "ignored"));
