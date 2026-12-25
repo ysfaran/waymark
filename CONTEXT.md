@@ -37,6 +37,12 @@ An optional part of a repository to which a Waymark Document applies. A
 document may apply to multiple scopes regardless of where its file is stored.
 _Avoid_: Document location, directory
 
+**Unscoped Document**:
+A **Waymark Document** with no **Document Scope**. It participates in
+repository-wide **Document Discovery** and is excluded by any explicit
+scope selection.
+_Avoid_: Unregistered Document, global document
+
 **Document Kind**:
 The single primary role of a Waymark Document, expressing why a coding agent
 would read it.

@@ -24,7 +24,7 @@ different choice.
    - `Suggested kinds (<N>):` show every identifier with a short purpose.
    - `Tags:` say they are deferred until the documents selected for registration are reviewed.
    - `Setup changes:` state whether the dependency and configuration will be added or updated, and name the files.
-   - `Agent guidance:` say you will add the `waymark`-skill instruction to the chosen agent-instruction file.
+   - `Agent guidance:` say you will add the `waymark discover` instruction to the chosen agent-instruction file.
    - End with one direct approval question covering those material choices.
 
    Keep this preview easy to scan. Show actual names and counts; avoid hidden technical details, speculative tags, and path-by-path registration proposals.
@@ -34,7 +34,7 @@ different choice.
    ```md
    ## Context Discovery
 
-   For non-trivial tasks, use the `waymark` skill to find relevant context.
+   Run `waymark discover` before non-trivial tasks and follow its guidance.
    ```
 
    When no configuration exists, run `waymark init` from the repository root and tailor its generated `waymark.yml`; edit an existing configuration in place. Keep `tags: {}` until candidate review establishes useful topics.

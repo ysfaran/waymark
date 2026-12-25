@@ -64,6 +64,7 @@ integrationTest(
         "Commands:\n" +
         "  init                       Create a starter Waymark configuration\n" +
         "  status                     Validate and summarize the Waymark repository\n" +
+        "  discover [options]         Guide agents to relevant Waymark Documents\n" +
         "  show [category] [options]  List declared scopes, kinds, and tags\n" +
         "  find [options]             Discover Waymark Documents\n" +
         "  ls [options] [directory]   Inventory document registration in a directory\n" +

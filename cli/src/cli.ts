@@ -3,6 +3,7 @@
 import { CommanderError, Command } from "commander";
 
 import packageJson from "../package.json" with { type: "json" };
+import { createDiscoverCommand } from "./commands/discover.js";
 import { createFindCommand } from "./commands/find.js";
 import { createInitCommand } from "./commands/init.js";
 import { createLsCommand } from "./commands/ls.js";
@@ -26,6 +27,7 @@ program.configureHelp({
 
 program.addCommand(createInitCommand());
 program.addCommand(createStatusCommand());
+program.addCommand(createDiscoverCommand());
 program.addCommand(createShowCommand());
 program.addCommand(createFindCommand());
 program.addCommand(createLsCommand());

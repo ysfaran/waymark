@@ -33,6 +33,7 @@ Each document has three searchable metadata dimensions:
   - [`waymark init`](#waymark-init)
     - [Ignoring files and directories](#ignoring-files-and-directories)
   - [`waymark status`](#waymark-status)
+  - [`waymark discover`](#waymark-discover)
   - [`waymark show`](#waymark-show)
   - [`waymark find`](#waymark-find)
   - [`waymark ls`](#waymark-ls)
@@ -41,17 +42,7 @@ Each document has three searchable metadata dimensions:
 
 ## Installation
 
-Install all Waymark skills for your coding agents:
-
-```sh
-npx skills add ysfaran/waymark --skill "*"
-```
-
-- `waymark` _(agents can invoke automatically)_ — Discover relevant documents and maintain their metadata.
-- `waymark-setup` _(user-invokable only)_ — Install the Waymark CLI and set it up in a repository.
-- `waymark-retro` _(user-invokable only)_ — Review a completed task's Waymark journey and propose fixes.
-
-To install the CLI manually instead, run the matching command:
+Install the CLI with your package manager:
 
 ```sh
 pnpm add -D waymark-docs
@@ -60,32 +51,41 @@ bun add -d waymark-docs
 npm install --save-dev waymark-docs
 ```
 
+For help with setup and maintenance, optionally install the agent skills:
+
+```sh
+npx skills add ysfaran/waymark --skill "*"
+```
+
+- `waymark` _(agents can invoke automatically)_ — Register documents and maintain their metadata.
+- `waymark-setup` _(user-invokable only)_ — Install the Waymark CLI and set it up in a repository.
+- `waymark-retro` _(user-invokable only)_ — Review a completed task's Waymark journey and propose fixes.
+
 ## Quick start
 
-1. Install the skills in the repository you want to set up:
+1. Run [`npx waymark init`](#waymark-init), tailor the vocabulary in
+   `waymark.yml`, add frontmatter to useful documents and check the result
+   with `npx waymark status`. The optional `waymark-setup` skill can guide
+   you through installation and registration.
+2. Add one line to `AGENTS.md`, `CLAUDE.md` or your agent's instructions.
 
-   ```sh
-   npx skills add ysfaran/waymark --skill "*"
-   ```
+   > Run `waymark discover` before non-trivial tasks and follow its guidance.
 
-2. Ask your coding agent to use `waymark-setup`. This one-time interactive
-   setup installs the CLI, configures the repository, registers useful
-   documents and adds an instruction to `AGENTS.md` or an equivalent file to
-   use the `waymark` skill for non-trivial tasks.
-3. Review the generated `waymark.yml` configuration file, then give a fresh
-   agent a non-trivial task and confirm it uses Waymark to discover relevant
-   context before working.
+3. Give a fresh agent a task. It can [choose documents](#waymark-discover)
+   without a discovery skill. If the CLI is installed locally, use your
+   package manager's runner, such as `npx waymark discover`.
 
 ## Commands
 
-| Command          | Purpose                                                   |
-| ---------------- | --------------------------------------------------------- |
-| `waymark init`   | Create a starter configuration                            |
-| `waymark status` | Validate and summarize the repository                     |
-| `waymark show`   | List declared scopes, kinds and tags                      |
-| `waymark find`   | Find registered documents across the repository           |
-| `waymark ls`     | Audit registered or unregistered documents in a directory |
-| `waymark help`   | Show CLI or command-specific help                         |
+| Command            | Purpose                                                   |
+| ------------------ | --------------------------------------------------------- |
+| `waymark init`     | Create a starter configuration                            |
+| `waymark status`   | Validate and summarize the repository                     |
+| `waymark discover` | Guide agents to relevant Waymark Documents                |
+| `waymark show`     | List declared scopes, kinds and tags                      |
+| `waymark find`     | Find registered documents across the repository           |
+| `waymark ls`       | Audit registered or unregistered documents in a directory |
+| `waymark help`     | Show CLI or command-specific help                         |
 
 ### `waymark init`
 
@@ -190,6 +190,48 @@ Validate the repository:
 ```sh
 npx waymark status
 ```
+
+### `waymark discover`
+
+Start with `waymark discover`. Choose the descriptions that fit your task
+and follow the examples it prints. Each step validates the whole repository.
+
+```text
+waymark discover [--all | --scopes <scope...>] [--kinds <kind...>] [--tags <tag...>]
+```
+
+**With scopes**, the first step shows only scopes used by documents, even in
+a small repository. For a partial refund, you might choose payments, then
+narrow a large selection to refund guides.
+
+```sh
+waymark discover
+waymark discover --scopes payments
+waymark discover --scopes payments --kinds guide --tags refunds
+```
+
+**Without scopes**, discovery skips straight to files or to the kinds and
+tags in use. For example, to find refund documents across the repository:
+
+```sh
+waymark discover
+waymark discover --tags refunds
+```
+
+With one to five matches, read the relevant files from the paths and
+descriptions shown. With six or more, choose a kind, a tag or both. Once you
+supply either filter, you get all matching paths, even for large selections.
+If nothing matches, relax the filters.
+
+Separate values with spaces or commas, or repeat a flag. Any value within
+each flag matches, and every supplied flag must match. A document matching
+multiple scopes appears once. Explicit scopes exclude unscoped documents.
+Use `waymark discover --all` to skip scope selection and include them.
+Without `--scopes`, kind and tag filters apply repository-wide.
+
+Proceed when the documents answer your question. If no descriptions fit or
+an error code remains unexplained, you can search document bodies across
+the repository with `waymark find --grep 'REFUND_LIMIT'`.
 
 ### `waymark show`
 
