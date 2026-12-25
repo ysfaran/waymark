@@ -40,7 +40,7 @@ after installation.
 therefore follows the upstream default branch. Two restores of the same
 Waymark revision can install different instructions and change the lockfile.
 
-For example, the lock lists `resolving-merge-conflicts`. The upstream
+For example, the v1 lock listed `resolving-merge-conflicts`. The upstream
 maintainer [removed the skill](https://github.com/mattpocock/skills/commit/daa01d8aa68ad5c61b68970ec2018d0ce9567be6)
 and [archived its documentation](https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/docs/engineering/resolving-merge-conflicts.md).
 A restore from the default branch cannot recover that entry.
@@ -65,8 +65,8 @@ each approach is.
 Waymark commits the [authored skills](../../skills/) and [lockfile](../../skills-lock.json)
 and [ignores generated copies and links](../../.gitignore). The
 [install script](../../package.json) uses [frozen restore](https://github.com/vercel-labs/skills/blob/v1.12.2/docs/commands.md#skills-install)
-to verify content hashes. The lock pins `resolving-merge-conflicts` to the
-[revision before removal](https://github.com/mattpocock/skills/tree/153fc1b93de6584562765cdce299324e1ff9e661/skills/engineering/resolving-merge-conflicts).
+to verify content hashes. Waymark dropped the discontinued skill during
+the migration.
 
 [Claude Code reads AGENTS.md directly](https://code.claude.com/docs/en/memory#agentsmd)
 by default when no project Claude instructions take precedence. See

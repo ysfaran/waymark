@@ -91,13 +91,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "resolving-merge-conflicts": {
-      "commit": "153fc1b93de6584562765cdce299324e1ff9e661",
-      "computedHash": "d92926f681907a75982f280875dfd1f06610a39680a00f361ae08a88bf2233cc",
-      "skillPath": "skills/engineering/resolving-merge-conflicts/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "setup-matt-pocock-skills": {
       "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "computedHash": "9374516d587925001361f819bf849fbd023255deaf8b0b33d1e26fc2f1b50d05",
