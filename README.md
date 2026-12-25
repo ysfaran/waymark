@@ -42,16 +42,7 @@ Each document has three searchable metadata dimensions:
 
 ## Installation
 
-Install the CLI with your package manager:
-
-```sh
-pnpm add -D waymark-docs
-yarn add -D waymark-docs
-bun add -d waymark-docs
-npm install --save-dev waymark-docs
-```
-
-For help with setup and maintenance, optionally install the agent skills:
+Install the Waymark skills for your coding agent.
 
 ```sh
 npx skills add ysfaran/waymark --skill "*"
@@ -61,19 +52,33 @@ npx skills add ysfaran/waymark --skill "*"
 - `waymark-setup` _(user-invokable only)_ — Install the Waymark CLI and set it up in a repository.
 - `waymark-retro` _(user-invokable only)_ — Review a completed task's Waymark journey and propose fixes.
 
+For manual installation, choose the command for your package manager.
+
+```sh
+pnpm add -D waymark-docs
+yarn add -D waymark-docs
+bun add -d waymark-docs
+npm install --save-dev waymark-docs
+```
+
 ## Quick start
 
-1. Run [`npx waymark init`](#waymark-init), tailor the vocabulary in
-   `waymark.yml`, add frontmatter to useful documents and check the result
-   with `npx waymark status`. The optional `waymark-setup` skill can guide
-   you through installation and registration.
-2. Add one line to `AGENTS.md`, `CLAUDE.md` or your agent's instructions.
+1. Install the skills in the repository you want to set up.
+
+   ```sh
+   npx skills add ysfaran/waymark --skill "*"
+   ```
+
+2. Ask your coding agent to use `waymark-setup`. This one-time interactive
+   setup installs the CLI, configures the repository, registers useful
+   documents and adds this instruction to `AGENTS.md`, `CLAUDE.md` or an
+   equivalent file.
 
    > Run `waymark discover` before non-trivial tasks and follow its guidance.
 
-3. Give a fresh agent a task. It can [choose documents](#waymark-discover)
-   without a discovery skill. If the CLI is installed locally, use your
-   package manager's runner, such as `npx waymark discover`.
+3. Review the generated `waymark.yml`, then give a fresh agent a non-trivial
+   task. Confirm it follows the guidance from [`waymark discover`](#waymark-discover)
+   and reads the relevant documents before working.
 
 ## Commands
 
