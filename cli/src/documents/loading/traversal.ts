@@ -18,7 +18,7 @@ function isCandidate(path: string): boolean {
   );
 }
 
-export async function collectCandidatePaths({
+export async function traverseDirectory({
   rootPath,
   scope,
   ignorePatterns,

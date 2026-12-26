@@ -6,12 +6,12 @@ import {
 } from "../configuration/index.js";
 import { throwDiagnostics } from "../diagnostics.js";
 import {
-  determineDiscoveryStep,
+  discoverNextStep,
   loadDocuments,
   type DiscoveryScope,
   type DiscoveryStep,
 } from "../documents/index.js";
-import { parseIdentifierList, renderVocabulary } from "../vocabulary.js";
+import { parseVocabularyIdentifiers, renderVocabulary } from "../vocabulary.js";
 
 type DiscoverOptions = {
   all?: boolean;
@@ -49,17 +49,21 @@ Each supplied option group must match.
       const loaded = await loadConfiguration(process.cwd());
       if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
       const { rootPath, configuration } = loaded;
-      const scopes = parseIdentifierList(
+      const scopes = parseVocabularyIdentifiers(
         "--scopes",
         options.scopes,
         configuration,
       );
-      const kinds = parseIdentifierList(
+      const kinds = parseVocabularyIdentifiers(
         "--kinds",
         options.kinds,
         configuration,
       );
-      const tags = parseIdentifierList("--tags", options.tags, configuration);
+      const tags = parseVocabularyIdentifiers(
+        "--tags",
+        options.tags,
+        configuration,
+      );
       const loadedDocuments = await loadDocuments({ rootPath, configuration });
       if (loadedDocuments.kind === "invalid")
         throwDiagnostics(loadedDocuments.diagnostics);
@@ -74,7 +78,7 @@ Each supplied option group must match.
         scopeArgs = ` --scopes ${[...scopes].join(" ")}`;
       }
 
-      const step = determineDiscoveryStep({
+      const step = discoverNextStep({
         documents: loadedDocuments.documents,
         configuration,
         scopeSelection,

@@ -16,7 +16,7 @@ export type DiscoveryStep = { unscopedCountForHint: number } & (
   | { kind: "no-matches"; canBroaden: boolean }
 );
 
-export function determineDiscoveryStep({
+export function discoverNextStep({
   documents,
   configuration,
   scopeSelection,

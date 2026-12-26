@@ -8,7 +8,7 @@ import {
 import { compareDiagnostics, type Diagnostic } from "../../diagnostics.js";
 import { isErrorWithCode } from "../../utils/filesystem.js";
 import { classifyDocument, type ClassifiedDocument } from "./classification.js";
-import { collectCandidatePaths } from "./traversal.js";
+import { traverseDirectory } from "./traversal.js";
 
 export type WaymarkDocument = ClassifiedDocument & { path: string };
 
@@ -39,7 +39,7 @@ export async function loadDocuments({
 }): Promise<DocumentLoadResult> {
   const { rootPath: resolvedRootPath, scope: resolvedScope } =
     await resolveDocumentLoadScope({ rootPath, scope });
-  const candidatePaths = await collectCandidatePaths({
+  const candidatePaths = await traverseDirectory({
     rootPath: resolvedRootPath,
     scope: resolvedScope,
     ignorePatterns: configuration.ignorePatterns,

@@ -10,7 +10,7 @@ const identifierLists = {
 } as const;
 
 // All three commands use the same list grammar and identifier diagnostics.
-export function parseIdentifierList(
+export function parseVocabularyIdentifiers(
   flag: keyof typeof identifierLists,
   values: string[] | undefined,
   configuration: Configuration,

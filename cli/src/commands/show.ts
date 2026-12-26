@@ -7,7 +7,7 @@ import {
   filterDocuments,
   loadDocuments,
 } from "../documents/index.js";
-import { parseIdentifierList, renderVocabulary } from "../vocabulary.js";
+import { parseVocabularyIdentifiers, renderVocabulary } from "../vocabulary.js";
 
 const showCategories = ["scopes", "kinds", "tags"] as const;
 
@@ -39,7 +39,7 @@ Put the category before --scopes. Each value after --scopes names a scope.
         const loaded = await loadConfiguration(process.cwd());
         if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
         const { rootPath, configuration } = loaded;
-        const scopes = parseIdentifierList(
+        const scopes = parseVocabularyIdentifiers(
           "--scopes",
           options.scopes,
           configuration,

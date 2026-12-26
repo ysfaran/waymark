@@ -7,7 +7,7 @@ import {
   loadDocuments,
   type WaymarkDocument,
 } from "../documents/index.js";
-import { parseIdentifierList } from "../vocabulary.js";
+import { parseVocabularyIdentifiers } from "../vocabulary.js";
 
 type FindOptions = {
   scopes?: string[];
@@ -85,18 +85,22 @@ Separate list values with spaces or commas, or repeat the option.
         options.filter === undefined
           ? {
               method: "filter-groups" as const,
-              scopes: parseIdentifierList(
+              scopes: parseVocabularyIdentifiers(
                 "--scopes",
                 options.scopes,
                 configuration,
               ),
-              kinds: parseIdentifierList(
+              kinds: parseVocabularyIdentifiers(
                 "--kinds",
                 options.kinds,
                 configuration,
               ),
-              tags: parseIdentifierList("--tags", options.tags, configuration),
-              requiredTags: parseIdentifierList(
+              tags: parseVocabularyIdentifiers(
+                "--tags",
+                options.tags,
+                configuration,
+              ),
+              requiredTags: parseVocabularyIdentifiers(
                 "--require-tags",
                 options.requireTags,
                 configuration,

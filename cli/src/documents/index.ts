@@ -1,5 +1,5 @@
 export {
-  determineDiscoveryStep,
+  discoverNextStep,
   type DiscoveryScope,
   type DiscoveryStep,
 } from "./discovery.js";
