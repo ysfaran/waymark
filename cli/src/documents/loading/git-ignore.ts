@@ -3,7 +3,7 @@ import { dirname, join, relative, sep } from "node:path";
 
 import ignore, { type Ignore } from "ignore";
 
-import { pathExists } from "../filesystem.js";
+import { pathExists } from "../../utils/filesystem.js";
 
 export async function findGitRoot(rootPath: string): Promise<string> {
   let directory = rootPath;

@@ -141,7 +141,7 @@
       "sourceType": "github"
     },
     "waymark": {
-      "computedHash": "bf900f4e883a898f25b6dca0aa51943d8ef0c0e622726adb10502d68d023bce9",
+      "computedHash": "9903d7345148ce68755c7ca0d4e685cd2e6fb32015e5bcb9a3f35a09297409be",
       "source": "./skills",
       "sourceType": "local"
     },
@@ -151,7 +151,7 @@
       "sourceType": "local"
     },
     "waymark-setup": {
-      "computedHash": "43b1b4f10df6205c45ab6f3c47050e20c6eed1283e7a7e1b21f1ccb2d760950d",
+      "computedHash": "7c346729388e6402ed5bd3543c1c555748b6f8f5243a2cd4d6dd6521ef66e2ed",
       "source": "./skills",
       "sourceType": "local"
     },

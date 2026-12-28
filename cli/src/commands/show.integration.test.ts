@@ -21,6 +21,7 @@ integrationTest(
         "  backend — Backend services (2 documents)\n" +
         "  frontend — Frontend applications (0 documents)\n" +
         "  search-service — Search service (2 documents)\n" +
+        "  shared — Shared (1 document)\n" +
         "Kinds:\n" +
         "  adr — Architecture decisions (1 document)\n" +
         "  guide — Guides (3 documents)\n" +
@@ -35,7 +36,7 @@ integrationTest(
 );
 
 integrationTest(
-  "show narrows kind usage to selected scopes and lists scopes independently",
+  "show narrows kind counts while scope counts remain repository-wide",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeVocabularyFixture(repositoryPath);
 
@@ -44,7 +45,7 @@ integrationTest(
       workingDirectoryPath: repositoryPath,
     });
     const scopesResult = runWaymark({
-      arguments: ["show", "scopes"],
+      arguments: ["show", "scopes", "--scopes", "backend"],
       workingDirectoryPath: repositoryPath,
     });
 
@@ -60,7 +61,8 @@ integrationTest(
       "Scopes:\n" +
         "  backend — Backend services (2 documents)\n" +
         "  frontend — Frontend applications (0 documents)\n" +
-        "  search-service — Search service (2 documents)\n",
+        "  search-service — Search service (2 documents)\n" +
+        "  shared — Shared (1 document)\n",
     );
     expect(scopesResult.stderr).toBe("");
   },
@@ -178,6 +180,7 @@ async function writeVocabularyFixture(repositoryPath: string): Promise<void> {
       "  backend: Backend services\n" +
       "  frontend: Frontend applications\n" +
       "  search-service: Search service\n" +
+      "  shared: Shared\n" +
       "kinds:\n" +
       "  adr: Architecture decisions\n" +
       "  guide: Guides\n" +
@@ -198,7 +201,7 @@ async function writeVocabularyFixture(repositoryPath: string): Promise<void> {
       "[backend, search-service]",
       "[architecture, typescript]",
     ],
-    ["unscoped-guide.md", "guide", "[]", "[]"],
+    ["general-guide.md", "guide", "[shared]", "[]"],
   ] as const;
   for (const [path, kind, scopes, tags] of documents) {
     await writeFile(

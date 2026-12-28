@@ -5,14 +5,14 @@ import { expect } from "vitest";
 
 import packageJson from "../package.json" with { type: "json" };
 import { integrationTest, runWaymark } from "./cli-test-fixture.js";
-import { isErrorWithCode } from "./filesystem.js";
+import { isErrorWithCode } from "./utils/filesystem.js";
 
 integrationTest(
   "status and recursive ls exclude file symlinks",
   async ({ temporaryRepositoryPath: root, skip }) => {
     await writeFile(
       join(root, "waymark.yml"),
-      "kinds: {guide: Guides}\ntags: {}\n",
+      "enableScopes: false\nkinds: {guide: Guides}\ntags: {}\n",
     );
     const guide = join(root, "guide.md");
     await writeFile(guide, "---\nkind: guide\ndescription: A guide\n---\n");
@@ -33,13 +33,13 @@ integrationTest(
     expect(status.stdout).toContain("Waymark Documents: 1\n");
     expect(status.stderr).toBe("");
 
-    const inventory = runWaymark({
+    const listing = runWaymark({
       arguments: ["ls", "-R"],
       workingDirectoryPath: root,
     });
-    expect(inventory.status).toBe(0);
-    expect(inventory.stdout).toBe("guide.md\n");
-    expect(inventory.stderr).toBe("");
+    expect(listing.status).toBe(0);
+    expect(listing.stdout).toBe("guide.md\n");
+    expect(listing.stderr).toBe("");
   },
 );
 
@@ -55,7 +55,7 @@ integrationTest(
     expect(result.stdout).toBe(
       "Usage: waymark [options] [command]\n" +
         "\n" +
-        "Discover repository documentation deterministically\n" +
+        "Help coding agents find repository documentation\n" +
         "\n" +
         "Options:\n" +
         "  -V, --version              output the version number\n" +
@@ -64,9 +64,10 @@ integrationTest(
         "Commands:\n" +
         "  init                       Create a starter Waymark configuration\n" +
         "  status                     Validate and summarize the Waymark repository\n" +
+        "  discover [options]         Guide agents to relevant Waymark Documents\n" +
         "  show [category] [options]  List declared scopes, kinds, and tags\n" +
-        "  find [options]             Discover Waymark Documents\n" +
-        "  ls [options] [directory]   Inventory document registration in a directory\n" +
+        "  find [options]             Filter Waymark Documents by metadata and content\n" +
+        "  ls [options] [directory]   List Waymark Documents or Unregistered Documents\n" +
         "  help [command]             display help for command\n",
     );
     expect(result.stderr).toBe("");

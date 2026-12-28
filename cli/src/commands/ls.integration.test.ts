@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { integrationTest, runWaymark } from "../cli-test-fixture.js";
 
 integrationTest.skipIf(process.platform === "win32")(
-  "ls rejects a literal backslash in a POSIX scan path before reading the wrong directory",
+  "ls rejects a literal backslash in a POSIX directory path before reading the wrong directory",
   async ({ temporaryRepositoryPath: root }) => {
     const directory = "docs\\manual";
     await mkdir(join(root, directory));
@@ -59,7 +59,7 @@ integrationTest(
     await mkdir(guidesPath, { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -103,7 +103,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: true\n" +
+      "require-namespace: true\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -147,7 +147,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs", "nested"), { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -198,7 +198,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -230,13 +230,13 @@ integrationTest(
 );
 
 integrationTest(
-  "ls validates attempted registrations only within the selected scope",
+  "ls validates Waymark Metadata only within the selected directory",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await mkdir(join(repositoryPath, "docs"));
     await mkdir(join(repositoryPath, "elsewhere"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -288,7 +288,7 @@ integrationTest(
 );
 
 integrationTest(
-  "recursive inventory honors configured ignore patterns and deterministic paths",
+  "recursive ls honors configured ignore patterns and deterministic paths",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await mkdir(join(repositoryPath, "docs", "nested"), { recursive: true });
     await mkdir(join(repositoryPath, "docs", "ignored"));
@@ -296,7 +296,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs", ".git"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n" +
@@ -375,7 +375,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "empty"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds: {}\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n",
       "utf8",
     );
 
@@ -402,7 +402,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds: {}\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n",
       "utf8",
     );
     await writeFile(

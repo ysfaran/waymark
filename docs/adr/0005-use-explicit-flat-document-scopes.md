@@ -6,6 +6,8 @@ tags: [architecture, waymark-documents, waymark-metadata]
 
 # Use explicit flat document scopes
 
+The optional-scope rule is superseded by [ADR 0009](0009-enable-scopes-repository-wide.md).
+
 Waymark Documents may declare one or more scopes identifying the repository
 areas where they apply, regardless of where the Markdown files are stored.
 Scopes are declared in the repository configuration but are optional on

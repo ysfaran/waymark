@@ -1,7 +1,7 @@
 interface:
   display_name: "Waymark"
-  short_description: "Discover relevant repository documents"
-  default_prompt: "Use $waymark to discover the repository context relevant to this task."
+  short_description: "Upgrade Waymark and maintain document metadata"
+  default_prompt: "Use $waymark to upgrade Waymark or maintain repository documentation."
 
 policy:
   allow_implicit_invocation: true
