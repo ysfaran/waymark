@@ -50,18 +50,15 @@ _Avoid_: Invalid document, missing document
 **Waymark Metadata**:
 The frontmatter declaration that identifies a Markdown or MDX file as a
 **Waymark Document**. It specifies a **Document Kind** and **Document
-Description** and may include **Document Scopes** and **Document Tags**.
+Description** and may include **Document Tags**. It includes one or more
+**Document Scopes** when the repository enables them.
 _Avoid_: Document attributes, index fields
 
 **Document Scope**:
-An optional part of a repository to which a Waymark Document applies. A
-document may apply to multiple scopes regardless of where its file is stored.
+A repository area to which a **Waymark Document** applies, regardless of
+where its file is stored. A repository either requires at least one scope
+on every **Waymark Document** or uses no scopes.
 _Avoid_: Document location, directory
-
-**Unscoped Document**:
-A **Waymark Document** with no **Document Scope**. It is eligible for
-repository-wide selection and excluded by any explicit scope selection.
-_Avoid_: Unregistered Document, global document
 
 **Document Kind**:
 The single primary role of a Waymark Document, expressing why a coding agent

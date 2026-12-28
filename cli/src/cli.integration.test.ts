@@ -12,7 +12,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: root, skip }) => {
     await writeFile(
       join(root, "waymark.yml"),
-      "kinds: {guide: Guides}\ntags: {}\n",
+      "enableScopes: false\nkinds: {guide: Guides}\ntags: {}\n",
     );
     const guide = join(root, "guide.md");
     await writeFile(guide, "---\nkind: guide\ndescription: A guide\n---\n");

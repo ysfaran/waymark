@@ -12,7 +12,7 @@ integrationTest(
   "discover help works outside a repository",
   ({ temporaryRepositoryPath: root }) => {
     const help = discover(root, "--help");
-    for (const option of ["--all", "--scopes", "--kinds", "--tags"]) {
+    for (const option of ["--scopes", "--kinds", "--tags"]) {
       expect(help).toContain(option);
     }
   },
@@ -44,13 +44,12 @@ integrationTest(
     await mkdir(join(root, "docs"));
     for (const name of "abcdef")
       await addGuide(root, "docs/" + name, ["payments"]);
-    await addGuide(root, "general");
+    await addGuide(root, "general", ["support"]);
     const before = await readdir(root, { recursive: true });
     const start = discover(root);
     const choices = followExample(root, start);
     expect(choices).toContain("guide — Guides (6 documents)");
     expect(choices).toContain("--kinds, --tags, or both");
-    expect(choices).toContain("1 unscoped document");
     const files = followExample(root, choices);
     expect(files).not.toContain("general.md");
     const paths = [...files.matchAll(/^(.+\.md) — /gm)].map(
@@ -62,9 +61,6 @@ integrationTest(
         "kind: guide",
       );
     }
-    const all = discover(root, "--all");
-    expect(all).toContain("guide — Guides (7 documents)");
-    expect(followExample(root, all)).toContain("general.md");
     expect(await readdir(root, { recursive: true })).toEqual(before);
   },
 );
@@ -105,10 +101,15 @@ integrationTest(
 );
 
 integrationTest(
-  "discover skips unused scopes and offers a working kind even without tags",
+  "discover skips disabled scopes and offers a working kind even without tags",
   async ({ temporaryRepositoryPath: root }) => {
-    await configure(root);
-    for (const name of "abcdef") await addGuide(root, name, [], []);
+    await writeFile(
+      join(root, "waymark.yml"),
+      "enableScopes: false\nkinds: {guide: Guides}\ntags: {}\n",
+    );
+    for (const name of "abcde") await addGuide(root, name, [], []);
+    expect(discover(root).match(/\.md —/g)).toHaveLength(5);
+    await addGuide(root, "f", [], []);
     const start = discover(root);
     expect(start).not.toMatch(/Scopes:|Tags:|--scopes|--tags|unused/);
     expect(followExample(root, start).match(/\.md —/g)).toHaveLength(6);
@@ -116,42 +117,32 @@ integrationTest(
 );
 
 integrationTest(
-  "mixed repositories disclose unscoped documents and allow direct repository-wide filters",
+  "discover allows repository-wide kind and tag filters across scopes",
   async ({ temporaryRepositoryPath: root }) => {
     await configure(root);
     await addGuide(root, "a", ["payments"]);
-    await addGuide(root, "b", [], ["billing"]);
+    await addGuide(root, "b", ["other"], ["billing"]);
     await writeFile(join(root, "notes.md"), "Unregistered");
     await writeFile(
       join(root, "c.md"),
       "---\nkind: adr\ndescription: Decision\nscopes: [support]\ntags: [refunds]\n---\n",
     );
-    const start = discover(root);
     const scoped = discover(root, "--scopes", "payments");
-    for (const step of [start, scoped]) {
-      expect(step).toContain("1 unscoped document");
-      expect(step).toContain("waymark discover --all");
-      expect(step).not.toContain("b.md");
-    }
-    const all = discover(root, "--all");
-    expect(all.match(/\.md —/g)).toHaveLength(3);
-    expect(all).not.toContain("notes.md");
     const guides = discover(root, "--kinds", "guide");
     expect(guides).toContain("a.md — Guide a\nb.md — Guide b");
     expect(guides).not.toContain("c.md");
-    expect(discover(root, "--all", "--kinds", "guide")).toBe(guides);
     expect(discover(root, "--tags", "billing")).toContain("b.md");
-    expect(
-      discover(
-        root,
-        "--kinds",
-        "guide,adr",
-        "--tags",
-        "refunds",
-        "--tags",
-        "billing",
-      ),
-    ).toBe(all);
+    const all = discover(
+      root,
+      "--kinds",
+      "guide,adr",
+      "--tags",
+      "refunds",
+      "--tags",
+      "billing",
+    );
+    expect(all.match(/\.md —/g)).toHaveLength(3);
+    expect(all).not.toContain("notes.md");
     const combined = discover(
       root,
       "--scopes",
@@ -173,8 +164,8 @@ integrationTest(
     await configure(root);
     const empty = discover(root);
     expect(empty).toContain("No matching Waymark Documents");
-    expect(empty).not.toContain("--all");
-    await addGuide(root, "a");
+    expect(empty).not.toContain("  waymark discover");
+    await addGuide(root, "a", ["payments"]);
     for (const args of [
       ["--scopes", "unused"],
       ["--tags", "unused"],
@@ -182,39 +173,39 @@ integrationTest(
     ]) {
       const output = discover(root, ...args);
       expect(output).toContain("No matching Waymark Documents");
-      expect(output).toContain("waymark discover --all");
+      expect(output).toContain("  waymark discover\n");
       expect(output).toContain(fallback);
-      expect(output.indexOf("--all")).toBeLessThan(output.indexOf(fallback));
+      expect(output.indexOf("  waymark discover")).toBeLessThan(
+        output.indexOf(fallback),
+      );
     }
   },
 );
 
 integrationTest(
-  "discover offers one way to broaden an empty selection in a mixed repository",
+  "discover rejects a document without scopes in a scoped repository",
   async ({ temporaryRepositoryPath: root }) => {
     await configure(root);
-    await addGuide(root, "general");
+    await addGuide(root, "general", []);
     await addGuide(root, "scoped", ["payments"]);
-
-    const empty = discover(root, "--scopes", "support");
-    expect(empty).toContain("No matching Waymark Documents");
-    expect(empty).toContain("To include 1 unscoped document");
-    expect(empty.match(/waymark discover --all/g)).toHaveLength(1);
-    const files = followExample(root, empty);
-    expect(files).toContain("general.md");
-    expect(files).toContain("scoped.md");
+    const result = runWaymark({
+      arguments: ["discover"],
+      workingDirectoryPath: root,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      "general.md: scopes: At least one scope is required.",
+    );
   },
 );
 
 integrationTest(
-  "discover rejects conflicting options and invalid identifiers",
+  "discover rejects unknown options and invalid identifiers",
   async ({ temporaryRepositoryPath: root }) => {
     await configure(root);
     for (const [args, message] of [
-      [
-        ["--all", "--scopes", "support"],
-        "--all cannot be combined with --scopes",
-      ],
+      [["--all"], "unknown option '--all'"],
       [["--scopes", "payments,"], "--scopes contains an empty identifier"],
       [
         ["--kinds", "guide", "--kinds", "guide"],
@@ -284,7 +275,7 @@ async function configure(root: string) {
 async function addGuide(
   root: string,
   name: string,
-  scopes: string[] = [],
+  scopes: string[],
   tags: string[] = ["refunds"],
 ) {
   await writeFile(

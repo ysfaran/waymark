@@ -3,9 +3,7 @@ import { filterDocuments } from "./filter.js";
 import type { WaymarkDocument } from "./loading/load.js";
 import { countVocabularyUsage } from "./vocabulary-usage.js";
 
-export type DiscoveryScope = "automatic" | "repository" | Set<string>;
-
-export type DiscoveryStep = { unscopedCountForHint: number } & (
+export type DiscoveryStep =
   | { kind: "choose-scopes"; scopes: Map<string, number> }
   | {
       kind: "narrow-results";
@@ -13,39 +11,31 @@ export type DiscoveryStep = { unscopedCountForHint: number } & (
       tags: Map<string, number>;
     }
   | { kind: "read-documents"; documents: WaymarkDocument[] }
-  | { kind: "no-matches"; canBroaden: boolean }
-);
+  | { kind: "no-matches"; canBroaden: boolean };
 
 export function discoverNextStep({
   documents,
   configuration,
-  scopeSelection,
+  scopes,
   kinds,
   tags,
 }: {
   documents: WaymarkDocument[];
   configuration: Configuration;
-  scopeSelection: DiscoveryScope;
+  scopes: Set<string>;
   kinds: Set<string>;
   tags: Set<string>;
 }): DiscoveryStep {
   const hasKindOrTag = kinds.size > 0 || tags.size > 0;
-  const start = scopeSelection === "automatic" && !hasKindOrTag;
-  const scopes =
-    scopeSelection instanceof Set ? scopeSelection : new Set<string>();
-  const hasScopedDocuments = documents.some(
-    (document) => document.scopes.length > 0,
-  );
-  const unscopedCountForHint =
-    hasScopedDocuments && (start || scopes.size > 0)
-      ? documents.filter((document) => document.scopes.length === 0).length
-      : 0;
-
-  if (start && hasScopedDocuments) {
+  if (
+    configuration.enableScopes &&
+    documents.length > 0 &&
+    scopes.size === 0 &&
+    !hasKindOrTag
+  ) {
     return {
       kind: "choose-scopes",
       scopes: countVocabularyUsage(documents, "scopes"),
-      unscopedCountForHint,
     };
   }
 
@@ -66,16 +56,14 @@ export function discoverNextStep({
     return {
       kind: "no-matches",
       canBroaden: documents.length > 0,
-      unscopedCountForHint,
     };
   }
   if (matches.length <= 5 || hasKindOrTag) {
-    return { kind: "read-documents", documents: matches, unscopedCountForHint };
+    return { kind: "read-documents", documents: matches };
   }
   return {
     kind: "narrow-results",
     kinds: countVocabularyUsage(matches, "kinds"),
     tags: countVocabularyUsage(matches, "tags"),
-    unscopedCountForHint,
   };
 }

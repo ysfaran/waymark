@@ -12,7 +12,7 @@ integrationTest(
     await mkdir(nestedPath, { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "tags:\n" +
@@ -61,7 +61,7 @@ integrationTest(
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
       "require-namespace: sometimes\n" +
-        "require-scopes: sometimes\n" +
+        "enableScopes: sometimes\n" +
         "scopes:\n" +
         "  Bad_SCOPE: ''\n" +
         "kinds:\n" +
@@ -85,13 +85,13 @@ integrationTest(
       `Root: ${canonicalRepositoryPath}\nStatus: invalid\n`,
     );
     expect(result.stderr).toBe(
-      "error: waymark.yaml: exclude: Unknown field.\n" +
+      "error: waymark.yaml: enableScopes: Expected a boolean.\n" +
+        "error: waymark.yaml: exclude: Unknown field.\n" +
         "error: waymark.yaml: ignore: Expected a sequence of ignore patterns.\n" +
         "error: waymark.yaml: kinds.Bad_ID: Description must be a non-empty string.\n" +
         "error: waymark.yaml: kinds.Bad_ID: Identifier must use lowercase kebab-case.\n" +
         "error: waymark.yaml: mystery: Unknown field.\n" +
         "error: waymark.yaml: require-namespace: Expected a boolean.\n" +
-        "error: waymark.yaml: require-scopes: Expected a boolean.\n" +
         "error: waymark.yaml: scopes.Bad_SCOPE: Description must be a non-empty string.\n" +
         "error: waymark.yaml: scopes.Bad_SCOPE: Identifier must use lowercase kebab-case.\n" +
         "error: waymark.yaml: tags.topic: Description must be a non-empty string.\n",
@@ -145,7 +145,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "nested", ".git"), { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n" +
@@ -225,7 +225,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds: {guide: Guides}\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds: {guide: Guides}\ntags: {}\n",
       "utf8",
     );
     const registeredDocument =
@@ -277,7 +277,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +
@@ -324,12 +324,11 @@ integrationTest(
 );
 
 integrationTest(
-  "status validates flat and namespaced Document Scopes and enforces require-scopes only for Waymark Documents",
+  "status validates flat and namespaced Document Scopes and requires them by default only for Waymark Documents",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
       "require-namespace: false\n" +
-        "require-scopes: true\n" +
         "scopes:\n" +
         "  backend: Backend services\n" +
         "  search-service: Search service\n" +
@@ -409,7 +408,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +
@@ -495,7 +494,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +
@@ -547,7 +546,7 @@ integrationTest(
     const nestedPath = join(repositoryPath, "packages", "example");
     await mkdir(nestedPath, { recursive: true });
     const minimalConfiguration =
-      "require-namespace: false\nkinds: {}\ntags: {}\n";
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n";
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
       minimalConfiguration,
@@ -620,7 +619,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds: {}\n" +
         "tags: {}\n" +
         "ignore:\n" +
@@ -656,7 +655,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: true\n" +
+      "require-namespace: true\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -709,7 +708,7 @@ integrationTest(
   "status rejects both configuration filenames in one directory",
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     const minimalConfiguration =
-      "require-namespace: false\nkinds: {}\ntags: {}\n";
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n";
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
       minimalConfiguration,
@@ -744,7 +743,7 @@ integrationTest(
     await mkdir(ignoredPath);
     await mkdir(configuredIgnorePath);
     const minimalConfiguration =
-      "require-namespace: false\nkinds: {}\ntags: {}\n";
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n";
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
       minimalConfiguration + "ignore: [configured-ignore/**]\n",
@@ -781,7 +780,7 @@ integrationTest(
     await mkdir(docsPath);
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -849,5 +848,45 @@ integrationTest(
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Unregistered Documents: 2\n");
     expect(result.stderr).toBe("");
+  },
+);
+
+integrationTest(
+  "status rejects scope declarations and assignments when scopes are disabled",
+  async ({ temporaryRepositoryPath: root }) => {
+    const config = join(root, "waymark.yml");
+    const disabled = "enableScopes: false\nkinds: {guide: Guides}\ntags: {}\n";
+    const status = () =>
+      runWaymark({ arguments: ["status"], workingDirectoryPath: root });
+    await writeFile(config, disabled + "scopes: {shared: Shared}\n");
+    expect(status().stderr).toContain(
+      "scopes: Remove scope declarations or set enableScopes to true.",
+    );
+    await writeFile(config, disabled);
+    await writeFile(
+      join(root, "guide.md"),
+      "---\nwaymark:\n  kind: guide\n  description: Guide\n  scopes: [shared]\n---\n",
+    );
+    expect(status().stderr).toContain(
+      "guide.md: waymark.scopes: Remove document scopes or set enableScopes to true.",
+    );
+  },
+);
+
+integrationTest(
+  "status points users of require-scopes to the new setting",
+  async ({ temporaryRepositoryPath: root }) => {
+    await writeFile(
+      join(root, "waymark.yml"),
+      "require-scopes: false\nkinds: {}\ntags: {}\n",
+    );
+    const result = runWaymark({
+      arguments: ["status"],
+      workingDirectoryPath: root,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "require-scopes: Replaced by enableScopes (default true)",
+    );
   },
 );

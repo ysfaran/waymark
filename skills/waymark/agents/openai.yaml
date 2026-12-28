@@ -1,7 +1,7 @@
 interface:
   display_name: "Waymark"
-  short_description: "Register documents and maintain Waymark metadata"
-  default_prompt: "Use $waymark to register repository documents and maintain their metadata."
+  short_description: "Upgrade Waymark and maintain document metadata"
+  default_prompt: "Use $waymark to upgrade Waymark or maintain repository documentation."
 
 policy:
   allow_implicit_invocation: true

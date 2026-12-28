@@ -65,9 +65,7 @@ const configurationSchema = z
       "require-namespace": z
         .boolean({ error: "Expected a boolean." })
         .default(false),
-      "require-scopes": z
-        .boolean({ error: "Expected a boolean." })
-        .default(false),
+      enableScopes: z.boolean({ error: "Expected a boolean." }).default(true),
       scopes: configurationDeclarationsSchema
         .optional()
         .transform(
@@ -84,9 +82,13 @@ const configurationSchema = z
     },
     { error: "Expected a mapping." },
   )
+  .refine(({ enableScopes, scopes }) => enableScopes || scopes.size === 0, {
+    path: ["scopes"],
+    message: "Remove scope declarations or set enableScopes to true.",
+  })
   .transform((configuration) => ({
     requireNamespace: configuration["require-namespace"],
-    requireScopes: configuration["require-scopes"],
+    enableScopes: configuration.enableScopes,
     scopes: configuration.scopes,
     kinds: configuration.kinds,
     tags: configuration.tags,
@@ -211,7 +213,10 @@ function createConfigurationDiagnostics({
         diagnostics.push({
           path: configurationFileName,
           field: [...issue.path, key].join("."),
-          message: "Unknown field.",
+          message:
+            key === "require-scopes"
+              ? "Replaced by enableScopes (default true). See references/migrations.md in the waymark skill."
+              : "Unknown field.",
         });
       }
       continue;

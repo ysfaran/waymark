@@ -11,7 +11,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "  guide: Guides\n" +
@@ -53,7 +53,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "  convention: Conventions\n" +
@@ -113,6 +113,7 @@ integrationTest(
       join(repositoryPath, "waymark.yaml"),
       "scopes:\n" +
         "  backend: Backend\n" +
+        "  shared: Shared\n" +
         "  search-service: Search service\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
@@ -123,7 +124,7 @@ integrationTest(
     const documents = [
       ["a.md", "adr", "[backend]"],
       ["b.md", "guide", "[search-service]"],
-      ["c.md", "guide", "[]"],
+      ["c.md", "guide", "[shared]"],
       ["d.md", "guide", "[backend, search-service]"],
     ] as const;
     for (const [path, kind, scopes] of documents) {
@@ -169,7 +170,7 @@ integrationTest(
     expect(unfilteredResult.stdout).toBe(
       "a.md [backend] [adr] [] — a.md\n" +
         "b.md [search-service] [guide] [] — b.md\n" +
-        "c.md [] [guide] [] — c.md\n" +
+        "c.md [shared] [guide] [] — c.md\n" +
         "d.md [backend,search-service] [guide] [] — d.md\n",
     );
   },
@@ -180,7 +181,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "  convention: Conventions\n" +
@@ -268,7 +269,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "  guide: Guides\n" +
@@ -324,7 +325,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds:\n  guide: Guides\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds:\n  guide: Guides\ntags: {}\n",
       "utf8",
     );
     const documents = [
@@ -532,6 +533,7 @@ integrationTest(
         "description: |\n" +
         "  First\n" +
         "  second\n" +
+        "scopes: [backend]\n" +
         "tags: []\n" +
         "---\n",
       "utf8",
@@ -550,7 +552,7 @@ integrationTest(
     expect(JSON.parse(defaultResult.stdout)).toEqual([
       {
         path: "a.md",
-        scopes: [],
+        scopes: ["backend"],
         kind: "guide",
         tags: [],
         description: "First\nsecond\n",
@@ -568,7 +570,7 @@ integrationTest(
     expect(JSON.parse(limitedResult.stdout)).toEqual([
       {
         path: "a.md",
-        scopes: [],
+        scopes: ["backend"],
         kind: "guide",
         description: "First\nsecond\n",
       },
@@ -589,7 +591,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs", "nested"), { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -646,7 +648,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  adr: Architecture decisions\n" +
         "  guide: Guides\n" +
@@ -740,7 +742,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +
@@ -816,7 +818,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -851,7 +853,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -881,7 +883,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds:\n  guide: Guides\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds:\n  guide: Guides\ntags: {}\n",
       "utf8",
     );
     await writeFile(
@@ -906,7 +908,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +
@@ -933,7 +935,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags:\n" +

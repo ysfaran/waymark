@@ -51,7 +51,7 @@ const loadTest = integrationTest.extend<{ load: Load }>({
   },
 });
 
-const configuration = "kinds: {guide: Guides}\ntags: {}\n";
+const configuration = "enableScopes: false\nkinds: {guide: Guides}\ntags: {}\n";
 const document = "---\nkind: guide\ndescription: A guide\n---\n";
 
 for (const pattern of ["Saved/*", "Saved/**", "Saved/"]) {

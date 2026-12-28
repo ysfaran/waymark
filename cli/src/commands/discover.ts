@@ -8,13 +8,11 @@ import { throwDiagnostics } from "../diagnostics.js";
 import {
   discoverNextStep,
   loadDocuments,
-  type DiscoveryScope,
   type DiscoveryStep,
 } from "../documents/index.js";
 import { parseVocabularyIdentifiers, renderVocabulary } from "../vocabulary.js";
 
 type DiscoverOptions = {
-  all?: boolean;
   scopes?: string[];
   kinds?: string[];
   tags?: string[];
@@ -26,11 +24,7 @@ const fallback =
 export function createDiscoverCommand(): Command {
   return new Command("discover")
     .description("Guide agents to relevant Waymark Documents")
-    .option("--all", "skip scope selection and include unscoped documents")
-    .option(
-      "--scopes <scope...>",
-      "match any scope (cannot combine with --all)",
-    )
+    .option("--scopes <scope...>", "match any scope")
     .option("--kinds <kind...>", "match any kind and list matching files")
     .option("--tags <tag...>", "match any tag and list matching files")
     .addHelpText(
@@ -42,10 +36,6 @@ Each supplied option group must match.
   waymark discover --scopes payments support --tags refunds`,
     )
     .action(async (options: DiscoverOptions) => {
-      if (options.all && options.scopes) {
-        throw new Error("--all cannot be combined with --scopes.");
-      }
-
       const loaded = await loadConfiguration(process.cwd());
       if (loaded.kind === "invalid") throwDiagnostics(loaded.diagnostics);
       const { rootPath, configuration } = loaded;
@@ -68,31 +58,14 @@ Each supplied option group must match.
       if (loadedDocuments.kind === "invalid")
         throwDiagnostics(loadedDocuments.diagnostics);
 
-      let scopeSelection: DiscoveryScope = "automatic";
-      let scopeArgs = "";
-      if (options.all) {
-        scopeSelection = "repository";
-        scopeArgs = " --all";
-      } else if (scopes.size > 0) {
-        scopeSelection = scopes;
-        scopeArgs = ` --scopes ${[...scopes].join(" ")}`;
-      }
-
       const step = discoverNextStep({
         documents: loadedDocuments.documents,
         configuration,
-        scopeSelection,
+        scopes,
         kinds,
         tags,
       });
-      let output = renderDiscoveryStep(step, configuration, scopeArgs);
-      const { unscopedCountForHint } = step;
-      if (unscopedCountForHint > 0) {
-        const noun = unscopedCountForHint === 1 ? "document" : "documents";
-        output += `\nTo include ${unscopedCountForHint} unscoped ${noun}, run\n  waymark discover --all\n`;
-      } else if (step.kind === "no-matches" && step.canBroaden) {
-        output += "  waymark discover --all\n";
-      }
+      const output = renderDiscoveryStep(step, configuration, scopes);
       process.stdout.write(output + "\n" + fallback);
     });
 }
@@ -100,7 +73,7 @@ Each supplied option group must match.
 function renderDiscoveryStep(
   step: DiscoveryStep,
   configuration: Configuration,
-  scopeArgs: string,
+  scopes: Set<string>,
 ): string {
   switch (step.kind) {
     case "choose-scopes": {
@@ -132,6 +105,8 @@ function renderDiscoveryStep(
           counts: step.tags,
         });
       }
+      const scopeArgs =
+        scopes.size > 0 ? " --scopes " + [...scopes].join(" ") : "";
       const filters = hasTags ? "--kinds, --tags, or both" : "--kinds";
       return (
         vocabulary +
@@ -153,7 +128,7 @@ function renderDiscoveryStep(
     }
     case "no-matches":
       return step.canBroaden
-        ? "No matching Waymark Documents. Broaden the selection by removing filters.\n"
+        ? "No matching Waymark Documents. Start again without filters.\n  waymark discover\n"
         : "No matching Waymark Documents.\n";
   }
 }

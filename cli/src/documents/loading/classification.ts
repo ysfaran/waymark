@@ -10,7 +10,7 @@ type RawFrontmatter = z.infer<typeof rawFrontmatterSchema>;
 
 type DocumentClassificationPolicy = Pick<
   Configuration,
-  "requireNamespace" | "requireScopes" | "scopes" | "kinds" | "tags"
+  "requireNamespace" | "enableScopes" | "scopes" | "kinds" | "tags"
 >;
 
 export type ClassifiedDocument = z.infer<
@@ -126,7 +126,7 @@ function classifyMetadata({
 }
 
 function createDocumentSchema({
-  requireScopes,
+  enableScopes,
   scopes: declaredScopes,
   kinds: declaredKinds,
   tags: declaredTags,
@@ -165,11 +165,19 @@ function createDocumentSchema({
         .array(z.unknown(), { error: "Expected a YAML sequence of scopes." })
         .default([])
         .superRefine((scopes, context) => {
-          if (requireScopes && scopes.length === 0) {
+          if (enableScopes && scopes.length === 0) {
             context.addIssue({
               code: "custom",
               message: "At least one scope is required.",
             });
+          }
+
+          if (!enableScopes && scopes.length > 0) {
+            context.addIssue({
+              code: "custom",
+              message: "Remove document scopes or set enableScopes to true.",
+            });
+            return;
           }
 
           const seenScopes = new Set<string>();

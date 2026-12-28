@@ -59,7 +59,7 @@ integrationTest(
     await mkdir(guidesPath, { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -103,7 +103,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: true\n" +
+      "require-namespace: true\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -147,7 +147,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs", "nested"), { recursive: true });
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -198,7 +198,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -236,7 +236,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "elsewhere"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n",
@@ -296,7 +296,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "docs", ".git"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\n" +
+      "require-namespace: false\nenableScopes: false\n" +
         "kinds:\n" +
         "  guide: Guides\n" +
         "tags: {}\n" +
@@ -375,7 +375,7 @@ integrationTest(
     await mkdir(join(repositoryPath, "empty"));
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds: {}\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n",
       "utf8",
     );
 
@@ -402,7 +402,7 @@ integrationTest(
   async ({ temporaryRepositoryPath: repositoryPath }) => {
     await writeFile(
       join(repositoryPath, "waymark.yaml"),
-      "require-namespace: false\nkinds: {}\ntags: {}\n",
+      "require-namespace: false\nenableScopes: false\nkinds: {}\ntags: {}\n",
       "utf8",
     );
     await writeFile(

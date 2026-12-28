@@ -4,6 +4,7 @@
 
 > **Beta (0.x)** — Breaking changes can ship in minor releases alongside new
 > features. Check the [changelog](https://github.com/ysfaran/waymark/blob/main/CHANGELOG.md)
+> and [migration guide](https://github.com/ysfaran/waymark/blob/main/skills/waymark/references/migrations.md)
 > before upgrading. We'll release 1.0 once Waymark has proven stable in real projects.
 
 Waymark is a CLI that helps you steer coding agents toward the right repository
@@ -17,7 +18,7 @@ which files to open. Waymark is as easy to set up as file-based navigation,
 but remains deterministic and token-efficient. Unlike RAG or MCP-backed
 retrieval, it needs no ranking, maintained index or retrieval infrastructure.
 
-Each document has three searchable metadata dimensions:
+Waymark supports three searchable metadata dimensions:
 
 1. **Scope:** Where does this document apply? (`backend`, `search-service`)
 2. **Kind:** What role does this document serve? (`convention`, `agent-guide`, `adr`)
@@ -48,7 +49,7 @@ Install the Waymark skills for your coding agent.
 npx skills add ysfaran/waymark --skill "*"
 ```
 
-- `waymark` _(agents can invoke automatically)_ — Register documents and maintain their metadata.
+- `waymark` _(agents can invoke automatically)_ — Upgrade Waymark, register documents and maintain their metadata.
 - `waymark-setup` _(user-invokable only)_ — Install the Waymark CLI and set it up in a repository.
 - `waymark-retro` _(user-invokable only)_ — Review a completed task's Waymark journey and propose fixes.
 
@@ -70,8 +71,9 @@ npm install --save-dev waymark-docs
    ```
 
 2. Ask your coding agent to use `waymark-setup`. This one-time interactive
-   setup installs the CLI, configures the repository, registers useful
-   documents and updates your agent instructions automatically.
+   setup recommends whether to enable scopes and asks for your confirmation.
+   It installs the CLI, configures the repository, registers useful documents
+   and updates your agent instructions.
 3. Review the generated `waymark.yml`, then give a fresh agent a non-trivial
    task. Confirm it follows the guidance from [`waymark discover`](#waymark-discover)
    and reads the relevant documents before working.
@@ -111,8 +113,8 @@ replace with your own scope, kind and tag:
 ```yaml
 # When true, document metadata must be nested under a `waymark` frontmatter key.
 require-namespace: false
-# When true, every waymark document must declare at least one scope.
-require-scopes: false
+# When enabled, every Waymark Document must declare at least one scope.
+enableScopes: true
 scopes:
   example-scope: Explain the repository area represented by this scope
 kinds:
@@ -121,10 +123,12 @@ tags:
   example-tag: Explain the topic represented by this tag
 ```
 
-The `scopes` map is optional, so existing configurations remain valid. Document
-scopes are flat declared identifiers: they express applicability independently
-of file paths and do not inherit from one another. Documents may omit `scopes`
-unless `require-scopes: true` is configured.
+`enableScopes` defaults to `true`. Every Waymark Document must then list at
+least one declared scope. Scopes describe where a document applies, independent
+of file paths. They do not inherit from one another.
+
+For a repository without distinct areas, set `enableScopes: false` and omit
+`scopes` from the configuration and document metadata.
 
 `init` never overwrites an existing configuration and does not allow a nested
 configuration beneath another Waymark root.
@@ -195,9 +199,10 @@ npx waymark status
 ### `waymark discover`
 
 `waymark discover` helps agents find relevant documents one step at a time.
-Waymark decides when to show scopes, offer kinds and tags to narrow a large
-selection, or list file paths and descriptions. The agent chooses what fits
-the task and decides when it has enough context to proceed.
+With scopes enabled, it starts by offering scopes in use. Otherwise it goes
+straight to paths and descriptions for up to five documents, or kinds and
+tags for larger selections. Agents can also pass `--kinds` or `--tags`
+directly to search across all scopes.
 
 ### `waymark show`
 
