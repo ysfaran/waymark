@@ -33,23 +33,4 @@ scoped and unscoped documents.
 | None have scopes           | Set `enableScopes: false` and remove unused scope declarations.                     |
 | Some have scopes           | Keep scopes enabled and assign each remaining document at least one declared scope. |
 
-For mixed repositories, propose assignments and confirm ambiguous choices
-with the user. A shared scope can cover general guidance. A temporary scope
-can keep documents accessible while the team sorts them.
-
-```yaml
-enableScopes: true
-scopes:
-  payments: Payment processing
-  shared: Guidance across repository areas
-  pending: Documents awaiting scope review
-```
-
-Add `scopes: [pending]` beside the document's `kind`, under `waymark:` if
-namespaced. Replace it as each document is reviewed. These are ordinary
-scopes. Selecting `payments` alone will not include `shared` or `pending`.
-
-Run `waymark status` and follow the steps printed by `waymark discover`.
-Check that previously registered documents remain reachable. Update any
-manual discovery sequence in agent instructions to use the local runner
-with `waymark discover`.
+You can use a `general` scope for shared documents or a `temp` scope during migration.
